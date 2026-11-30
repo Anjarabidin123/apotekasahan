@@ -3,6 +3,14 @@ import { api, hitungSelisihHari, isBatchActive } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { StatusReturBadge } from '../components/common/StatusBadge';
 import { DashboardHeroIllustration, DashboardMobileAccent } from '../components/dashboard/DashboardHeroArtwork';
+import {
+  FakturQuickArtwork,
+  EksporQuickArtwork,
+  LaporanQuickArtwork,
+  KalenderQuickArtwork,
+  PengaturanQuickArtwork
+} from '../components/dashboard/QuickActionArtwork';
+import { ExportButtonsBar } from '../components/common/ExportButtonsBar';
 import { BatchActionModal } from '../components/retur/BatchActionModal';
 import { exportToExcelCsv } from '../utils/fileTools';
 import { formatRupiah } from '../utils/formatters';
@@ -14,17 +22,18 @@ import {
   EyeOff,
   RefreshCw,
   Plus,
-  Calendar,
   CheckCircle2,
   Download,
+  FileBarChart2,
   Search,
-  Settings
+  X
 } from 'lucide-react';
 
 export function DashboardPage({
   onNavigateToPengingat,
   onNavigateToInventori,
   onNavigateToFaktur,
+  onNavigateToLaporan,
   onNavigateToKalender,
   onNavigateToPenyesuaian,
   onNavigateToPengaturan,
@@ -65,14 +74,12 @@ export function DashboardPage({
     () => localStorage.getItem('simaaf_default_page') || 'dashboard'
   );
   const [savedDefaultToast, setSavedDefaultToast] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
 
   useEffect(() => {
     loadDashboard();
   }, []);
 
-  /**
-   * Memuat ringkasan aset, daftar batch aktif, dan daftar pengingat secara paralel.
-   */
   const loadDashboard = async (isManualRefresh = false) => {
     if (isManualRefresh) {
       setRefreshing(true);
@@ -125,9 +132,6 @@ export function DashboardPage({
     }
   };
 
-  /**
-   * Menyusun antrean tindakan segera dari batch lewat batas retur, wajib retur, dan stok tipis.
-   */
   const actionQueue = useMemo(() => {
     const queue = [];
     const seenIds = new Set();
@@ -165,9 +169,6 @@ export function DashboardPage({
     return queue.slice(0, 3);
   }, [lewatBatasList, mendesakList, stokTipisList]);
 
-  /**
-   * Menentukan daftar batch yang ditampilkan pada tabel utama sesuai tab dan pencarian.
-   */
   const filteredTableItems = useMemo(() => {
     let source = activeBatches.map((b) => ({
       ...b,
@@ -271,31 +272,33 @@ export function DashboardPage({
   const quickActions = [
     {
       id: 'faktur',
-      label: 'Faktur Baru',
-      icon: Plus,
-      action: onNavigateToFaktur,
-      iconStyle: 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+      label: 'Faktur',
+      artwork: FakturQuickArtwork,
+      action: onNavigateToFaktur
     },
     {
       id: 'ekspor',
-      label: 'Ekspor CSV',
-      icon: Download,
-      action: () => handleExportTableCsv(),
-      iconStyle: 'bg-teal-50 text-teal-600 border-teal-200/80'
+      label: 'Ekspor',
+      artwork: EksporQuickArtwork,
+      action: () => setShowExportModal(true)
+    },
+    {
+      id: 'laporan',
+      label: 'Laporan',
+      artwork: LaporanQuickArtwork,
+      action: onNavigateToLaporan
     },
     {
       id: 'kalender',
-      label: 'Kalender ED',
-      icon: Calendar,
-      action: onNavigateToKalender,
-      iconStyle: 'bg-amber-50 text-amber-600 border-amber-200/80'
+      label: 'Kalender',
+      artwork: KalenderQuickArtwork,
+      action: onNavigateToKalender
     },
     {
       id: 'pengaturan',
-      label: 'Pengaturan',
-      icon: Settings,
-      action: onNavigateToPengaturan,
-      iconStyle: 'bg-slate-100 text-slate-700 border-slate-200/80'
+      label: 'Setelan',
+      artwork: PengaturanQuickArtwork,
+      action: onNavigateToPengaturan
     }
   ];
 
@@ -303,7 +306,9 @@ export function DashboardPage({
     { id: 'dashboard', label: 'Dashboard' },
     { id: 'faktur', label: 'Input Faktur' },
     { id: 'inventori', label: 'Stok & Batch' },
-    { id: 'pengingat', label: 'Retur & ED' }
+    { id: 'pengingat', label: 'Retur & ED' },
+    { id: 'laporan', label: 'Laporan & Audit' },
+    { id: 'kalender', label: 'Kalender PBF' }
   ];
 
   return (
@@ -476,11 +481,20 @@ export function DashboardPage({
 
               <button
                 type="button"
-                onClick={handleExportTableCsv}
+                onClick={onNavigateToLaporan}
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-white bg-white/90 hover:bg-white text-slate-700 text-xs font-bold transition shadow-2xs active:scale-95"
               >
-                <Download className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Ekspor Excel</span>
+                <FileBarChart2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Laporan &amp; Audit</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowExportModal(true)}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-white bg-white/90 hover:bg-white text-slate-700 text-xs font-bold transition shadow-2xs active:scale-95"
+              >
+                <Download className="w-3.5 h-3.5 text-teal-600" />
+                <span>Ekspor</span>
               </button>
 
               <button
@@ -613,27 +627,25 @@ export function DashboardPage({
         </button>
       </section>
 
-      {/* Peluncur Cepat 4 Tombol Berwarna Ringkas untuk Mobile */}
-      <div className="grid grid-cols-4 gap-1.5 md:hidden">
+      {/* Peluncur Cepat 5 Tombol Bergambar Animasi untuk Mobile */}
+      <div className="grid grid-cols-5 gap-1 md:hidden">
         {quickActions.map((item) => {
-          const Icon = item.icon;
+          const Artwork = item.artwork;
           return (
             <button
               key={item.id}
               type="button"
               data-testid={`quick-action-${item.id}`}
               onClick={item.action}
-              className="relative flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl bg-white border border-slate-200/85 shadow-[0_1px_4px_rgba(15,23,42,0.03)] active:scale-[0.97] transition"
+              className="group relative flex flex-col items-center justify-center gap-1 py-2 px-0.5 rounded-xl bg-white/95 border border-slate-200/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] hover:border-emerald-200 active:scale-[0.97] transition-all duration-200"
             >
               {item.badge && (
                 <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-600 text-white text-[9.5px] font-extrabold flex items-center justify-center border-2 border-[#edf5f0] tabular-nums shadow-2xs">
                   {item.badge}
                 </span>
               )}
-              <div className={`w-8 h-8 rounded-xl border flex items-center justify-center ${item.iconStyle}`}>
-                <Icon className="w-4 h-4" strokeWidth={2.2} />
-              </div>
-              <span className="text-[10.5px] font-bold text-slate-800 leading-tight text-center truncate w-full">
+              <Artwork className="w-8 h-8 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5" />
+              <span className="text-[10px] font-bold text-slate-800 leading-tight text-center truncate w-full">
                 {item.label}
               </span>
             </button>
@@ -1077,6 +1089,40 @@ export function DashboardPage({
         onClose={() => setActionModal({ isOpen: false, mode: 'retur', batch: null })}
         onSuccess={handleActionSuccess}
       />
+
+      {showExportModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3"
+          onClick={() => setShowExportModal(false)}
+        >
+          <div
+            data-testid="dashboard-export-modal"
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Ekspor Ringkasan &amp; Laporan
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Pilih format dokumen yang ingin diunduh atau dicetak.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                aria-label="Tutup dialog ekspor"
+                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <ExportButtonsBar embedded onExportCsv={handleExportTableCsv} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

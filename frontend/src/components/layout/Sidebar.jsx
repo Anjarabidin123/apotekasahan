@@ -8,8 +8,8 @@ import {
   BellRing,
   ClipboardCheck,
   CalendarDays,
+  FileBarChart2,
   Settings,
-  Lock,
 } from 'lucide-react';
 
 export function Sidebar({
@@ -58,6 +58,11 @@ export function Sidebar({
           icon: ClipboardCheck,
         },
         {
+          id: 'laporan',
+          label: 'Laporan & Audit',
+          icon: FileBarChart2,
+        },
+        {
           id: 'kalender',
           label: 'Kalender PBF',
           icon: CalendarDays,
@@ -71,38 +76,16 @@ export function Sidebar({
           id: 'pengaturan',
           label: 'Pengaturan',
           icon: Settings,
-          adminOnly: true,
         },
       ],
     },
   ];
 
-  /**
-   * Merender tiap menu dalam gelembung tombol tipis agar terasa responsif dan dapat ditekan.
-   */
   const renderNavItem = (item, { compactDesktop = false }) => {
     const Icon = item.icon;
     const isActive = activePage === item.id;
-    const isRestricted = item.adminOnly && !isAdmin;
-
-    if (isRestricted) {
-      return (
-        <div
-          key={item.id}
-          className={`flex items-center justify-between px-2.5 py-2 rounded-xl border border-slate-200/60 bg-slate-100/60 text-[13px] text-slate-400 select-none cursor-not-allowed opacity-70 font-semibold ${
-            compactDesktop ? 'justify-center px-2' : ''
-          }`}
-          title="Khusus Akun Pemilik (Ibu Anni)"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-7 h-7 rounded-lg bg-slate-200/60 flex items-center justify-center shrink-0">
-              <Icon className="w-4 h-4 text-slate-400" strokeWidth={2} />
-            </span>
-            {!compactDesktop && <span className="truncate">{item.label}</span>}
-          </div>
-          {!compactDesktop && <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-        </div>
-      );
+    if (item.adminOnly && !isAdmin) {
+      return null;
     }
 
     return (
@@ -175,20 +158,24 @@ export function Sidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
-        {navGroups.map((group) => (
-          <div key={group.title} className="space-y-1.5">
-            {!isCollapsed && (
-              <p className="px-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
-                {group.title}
-              </p>
-            )}
-            <div className="space-y-1.5">
-              {group.items.map((item) =>
-                renderNavItem(item, { compactDesktop: isCollapsed })
+        {navGroups.map((group) => {
+          const visibleItems = group.items.filter((item) => !item.adminOnly || isAdmin);
+          if (visibleItems.length === 0) return null;
+          return (
+            <div key={group.title} className="space-y-1.5">
+              {!isCollapsed && (
+                <p className="px-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                  {group.title}
+                </p>
               )}
+              <div className="space-y-1.5">
+                {visibleItems.map((item) =>
+                  renderNavItem(item, { compactDesktop: isCollapsed })
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {!isCollapsed && (

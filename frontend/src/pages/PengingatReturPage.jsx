@@ -28,9 +28,6 @@ import {
   Trash2,
 } from 'lucide-react';
 
-/**
- * Mengonversi nomor telepon lokal (08xx / 061-xxx) menjadi format tautan WhatsApp internasional.
- */
 function buildWhatsAppUrl(phone, text) {
   const digits = String(phone || '').replace(/\D/g, '');
   if (!digits) return null;
@@ -123,11 +120,9 @@ export function PengingatReturPage({
     return Array.from(set);
   }, [currentList]);
 
-  // Filter & Sorting data
   const filteredAndSortedList = useMemo(() => {
     let list = [...currentList];
 
-    // Filter pencarian
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter(
@@ -138,12 +133,10 @@ export function PengingatReturPage({
       );
     }
 
-    // Filter PBF
     if (filterPbf !== 'semua') {
       list = list.filter((b) => b.nama_distributor === filterPbf);
     }
 
-    // Sorting
     list.sort((a, b) => {
       if (sortBy === 'urgensi') {
         const daysA = a.sisa_hari_retur !== undefined ? a.sisa_hari_retur : a.sisa_hari_exp || 0;
@@ -165,7 +158,6 @@ export function PengingatReturPage({
     return list;
   }, [currentList, searchQuery, filterPbf, sortBy]);
 
-  // Bulk Selection Handlers
   const toggleSelectAll = () => {
     if (selectedBatchIds.length === filteredAndSortedList.length) {
       setSelectedBatchIds([]);
@@ -451,7 +443,6 @@ export function PengingatReturPage({
             <option value="stok_asc">Stok Paling Sedikit</option>
           </select>
 
-          {/* View Mode Switcher hanya muncul di Tablet/Desktop agar mobile selalu memakai Kartu Rapi */}
           <div className="hidden md:flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
             <button
               type="button"

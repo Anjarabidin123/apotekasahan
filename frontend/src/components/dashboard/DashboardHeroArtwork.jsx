@@ -19,19 +19,15 @@ export function DashboardHeroIllustration() {
         </linearGradient>
       </defs>
 
-      {/* Awan lembut */}
       <ellipse cx="485" cy="38" rx="90" ry="15" fill="#FFFFFF" fillOpacity="0.65" />
       <ellipse cx="320" cy="28" rx="54" ry="11" fill="#FFFFFF" fillOpacity="0.5" />
 
-      {/* Lingkaran motif apotek */}
       <circle cx="475" cy="108" r="56" fill="#FFFFFF" fillOpacity="0.28" />
       <circle cx="475" cy="108" r="38" stroke="#6EE7B7" strokeOpacity="0.5" strokeWidth="1.5" fill="none" />
 
-      {/* Perbukitan sage-emerald */}
       <path d="M0 162 Q170 132 340 154 T640 142 L640 190 L0 190 Z" fill="url(#dashHillBack)" fillOpacity="0.78" />
       <path d="M240 190 Q415 136 640 156 L640 190 Z" fill="url(#dashHillFront)" fillOpacity="0.72" />
 
-      {/* Paviliun Apotek & Gudang Obat */}
       <g transform="translate(415, 118)">
         <ellipse cx="33" cy="60" rx="34" ry="4" fill="#064E3B" fillOpacity="0.12" />
         <rect x="6" y="22" width="54" height="36" rx="5" fill="#FFFFFF" stroke="#A7F3D0" strokeWidth="1.6" />
@@ -44,13 +40,11 @@ export function DashboardHeroIllustration() {
         <rect x="45" y="30" width="9" height="9" rx="2" fill="#A7F3D0" />
       </g>
 
-      {/* Kapsul obat & botol kecil dekoratif */}
       <g transform="translate(362, 134) rotate(-18)">
         <rect x="0" y="0" width="22" height="10" rx="5" fill="#FFFFFF" stroke="#6EE7B7" strokeWidth="1.2" />
         <path d="M11 0 H17 A5 5 0 0 1 17 10 H11 Z" fill="#10B981" />
       </g>
 
-      {/* Ranting & daun herbal apotek di sisi kanan */}
       <g transform="translate(520, 96)" opacity="0.92">
         <path d="M24 90 C22 56 26 26 42 8" stroke="#047857" strokeWidth="2.6" fill="none" strokeLinecap="round" />
         <path d="M25 66 C4 59 -3 44 10 38 C21 33 27 50 25 66 Z" fill="#059669" />

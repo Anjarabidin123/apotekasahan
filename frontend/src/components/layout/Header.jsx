@@ -75,7 +75,6 @@ export function Header({
     <header className="bg-[#f7fbf9]/95 backdrop-blur-md sticky top-0 z-30 w-full max-w-full border-b border-emerald-950/10 shadow-[0_4px_14px_-4px_rgba(6,78,59,0.06)]">
       <div className="h-14 flex items-center justify-between px-2.5 sm:px-4 lg:px-5 w-full max-w-full">
       <div className="flex items-center gap-2 min-w-0">
-        {/* Identitas Ringkas Mobile */}
         <button
           type="button"
           onClick={() => onSelectPage && onSelectPage(isAdmin ? 'dashboard' : 'inventori')}
@@ -86,7 +85,6 @@ export function Header({
           <BrandLogo logoUrl={logoUrl} className="w-7 h-7" />
         </button>
 
-        {/* Tombol Lipat Sidebar Desktop */}
         <button
           type="button"
           onClick={onToggleSidebar}
@@ -142,7 +140,6 @@ export function Header({
           </span>
         </div>
 
-        {/* Lonceng Notifikasi Pengingat & Retur di Header */}
         <div className="relative" ref={notifRef}>
           <button
             type="button"
@@ -254,23 +251,21 @@ export function Header({
           )}
         </div>
 
-        {/* Pengalih peran cepat Admin / Karyawan */}
         <button
           type="button"
           onClick={handleQuickSwitchRole}
           className="flex items-center gap-1.5 text-[11px] sm:text-xs pl-1 pr-2.5 sm:pl-1.5 sm:pr-3 h-11 sm:h-9 min-h-[44px] sm:min-h-0 rounded-full border border-slate-200/85 bg-white hover:bg-slate-50 text-slate-800 font-bold transition shadow-2xs active:scale-95 cursor-pointer"
-          title="Beralih antara Pemilik (Ibu Anni) dan Karyawan"
+          title="Beralih antara Pemilik dan Karyawan"
         >
           <span className="w-6 h-6 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">
-            {isAdmin ? 'IA' : 'ST'}
+            {isAdmin ? 'PM' : 'KR'}
           </span>
           <span className="truncate max-w-[66px] sm:max-w-none">
-            {isAdmin ? 'Ibu Anni' : 'Karyawan'}
+            {isAdmin ? 'Pemilik' : 'Karyawan'}
           </span>
           <ArrowRightLeft className="w-3 h-3 text-slate-400 shrink-0" />
         </button>
 
-        {/* Tombol Keluar */}
         <button
           type="button"
           onClick={logout}

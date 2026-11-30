@@ -15,7 +15,7 @@ export function AuthProvider({ children }) {
     } else {
       // Default sesi awal untuk mempermudah demonstrasi jika belum login
       // Pengguna bisa logout dan login ulang lewat LoginPage
-      const defaultAdmin = { id: 1, nama: 'Ibu Anni (Komisaris)', email: 'admin@apotek.local', role: 'admin' };
+      const defaultAdmin = { id: 1, nama: 'Pemilik Apotek', email: 'admin@apotek.local', role: 'admin' };
       setUser(defaultAdmin);
     }
     setLoading(false);

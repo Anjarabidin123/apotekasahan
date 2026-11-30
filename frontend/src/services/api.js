@@ -1,5 +1,4 @@
-// Layer layanan API SIMAAF
-// Mendukung mode mock lokal (default pengembangan) dan live backend Express.js
+// Layanan data SIMAAF (mode simulasi lokal di browser)
 
 import {
   DISTRIBUTORS,
@@ -21,6 +20,20 @@ const STORAGE_KEYS = {
   PROFILE: 'simaaf_profile',
   KATEGORI: 'simaaf_kategori',
   SOP: 'simaaf_sop_steps',
+  KARYAWAN_SETTINGS_ACCESS: 'simaaf_karyawan_settings_access',
+};
+
+export const DEFAULT_KARYAWAN_SETTINGS_ACCESS = {
+  identitas: false,
+  legalitas: false,
+  dokumen: false,
+  operasional: false,
+  rekanan: false,
+  kategori: false,
+  preferensi: true,
+  ai: true,
+  cadangan: false,
+  bantuan: true,
 };
 
 export const DEFAULT_SOP_STEPS = [
@@ -33,7 +46,7 @@ export const DEFAULT_SOP_STEPS = [
 
 export const DEFAULT_PROFILE = {
   nama_apotek: 'Apotek Asahan Farma',
-  pimpinan: 'Ibu Anni (Komisaris)',
+  pimpinan: 'Pemilik Apotek',
   apoteker_pj: 'apt. Nurul Hasanah, S.Farm',
   sipa: '19930412/SIPA_1208/2022/2041',
   sia: '503/SIA/042/DPMPTSP/2021',
@@ -73,6 +86,20 @@ function setStorage(key, value) {
   } catch (e) {
     console.error('Gagal menyimpan storage:', e);
   }
+}
+
+function sanitizeActorName(name) {
+  if (typeof name !== 'string' || !name.trim()) return name;
+  return /anni|komisaris/i.test(name) ? 'Pemilik Apotek' : name;
+}
+
+function sanitizeLogList(list) {
+  return Array.isArray(list)
+    ? list.map((item) => ({
+        ...item,
+        petugas: sanitizeActorName(item?.petugas),
+      }))
+    : [];
 }
 
 // Inisialisasi data awal jika storage kosong
@@ -146,16 +173,16 @@ export function normalizeBatchForDate(batch, refDate) {
 export const api = {
   // Autentikasi
   async login(email, password) {
-    await new Promise((r) => setTimeout(r, 400)); // simulasi delay jaringan
+    await new Promise((r) => setTimeout(r, 400));
     if (email === 'admin@apotek.local' && password === 'admin123') {
-      const user = { id: 1, nama: 'Ibu Anni (Komisaris)', email, role: 'admin' };
-      localStorage.setItem('simaaf_token', 'mock-jwt-admin-token');
+      const user = { id: 1, nama: 'Pemilik Apotek', email, role: 'admin' };
+      localStorage.setItem('simaaf_token', 'simulasi-token-admin');
       localStorage.setItem('simaaf_user', JSON.stringify(user));
       return { sukses: true, data: user };
     }
     if (email === 'karyawan@apotek.local' && password === 'karyawan123') {
       const user = { id: 2, nama: 'Karyawan Shift Apotek', email, role: 'karyawan' };
-      localStorage.setItem('simaaf_token', 'mock-jwt-karyawan-token');
+      localStorage.setItem('simaaf_token', 'simulasi-token-karyawan');
       localStorage.setItem('simaaf_user', JSON.stringify(user));
       return { sukses: true, data: user };
     }
@@ -165,7 +192,9 @@ export const api = {
   getCurrentUser() {
     try {
       const raw = localStorage.getItem('simaaf_user');
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed ? { ...parsed, nama: sanitizeActorName(parsed.nama) } : null;
     } catch {
       return null;
     }
@@ -193,7 +222,6 @@ export const api = {
       normalizeBatchForDate(b, settings.tanggal_acuan)
     );
 
-    // Filter search
     if (filters.search) {
       const q = filters.search.toLowerCase();
       list = list.filter(
@@ -203,12 +231,10 @@ export const api = {
       );
     }
 
-    // Filter distributor
     if (filters.distributor_id) {
       list = list.filter((b) => b.distributor_id === Number(filters.distributor_id));
     }
 
-    // Filter status risiko
     if (filters.status_risiko && filters.status_risiko !== 'semua') {
       list = list.filter((b) => {
         if (filters.status_risiko === 'tinggi' && b.status_retur === 'lewat_batas') return false;
@@ -216,7 +242,6 @@ export const api = {
       });
     }
 
-    // Filter status retur
     if (filters.status_retur && filters.status_retur !== 'semua') {
       list = list.filter((b) => b.status_retur === filters.status_retur);
     }
@@ -595,11 +620,11 @@ export const api = {
   },
 
   async getRiwayatRetur() {
-    return getStorage(STORAGE_KEYS.RETURNS, []);
+    return sanitizeLogList(getStorage(STORAGE_KEYS.RETURNS, []));
   },
 
   async getRiwayatDibuang() {
-    return getStorage(STORAGE_KEYS.DISPOSALS, []);
+    return sanitizeLogList(getStorage(STORAGE_KEYS.DISPOSALS, []));
   },
 
   // Penyesuaian stok (stock opname)
@@ -615,13 +640,11 @@ export const api = {
     const jumlahSebelum = targetBatch.jumlah_saat_ini;
     const selisih = jumlahSesudah - jumlahSebelum;
 
-    // Update stok batch
     targetBatch.jumlah_saat_ini = jumlahSesudah;
     targetBatch.nilai_total = jumlahSesudah * targetBatch.harga_beli_satuan;
     batches[batchIndex] = targetBatch;
     setStorage(STORAGE_KEYS.BATCHES, batches);
 
-    // Tambah riwayat log
     const newLog = {
       id: Date.now(),
       batch_id: targetBatch.id,
@@ -764,7 +787,7 @@ export const api = {
   },
 
   async getRiwayatPenyesuaian() {
-    return getStorage(STORAGE_KEYS.LOGS, INITIAL_STOCK_LOGS);
+    return sanitizeLogList(getStorage(STORAGE_KEYS.LOGS, INITIAL_STOCK_LOGS));
   },
 
   // Ringkasan dashboard
@@ -871,7 +894,8 @@ export const api = {
   async getProfile() {
     const stored = getStorage(STORAGE_KEYS.PROFILE, {});
     const { nib: _omit, ...cleaned } = stored || {};
-    return { ...DEFAULT_PROFILE, ...cleaned };
+    const merged = { ...DEFAULT_PROFILE, ...cleaned };
+    return { ...merged, pimpinan: sanitizeActorName(merged.pimpinan) };
   },
 
   async updateProfile(nextProfile) {
@@ -897,6 +921,17 @@ export const api = {
   async saveSopSteps(steps) {
     setStorage(STORAGE_KEYS.SOP, steps);
     return { sukses: true, data: steps };
+  },
+
+  async getKaryawanSettingsAccess() {
+    const stored = getStorage(STORAGE_KEYS.KARYAWAN_SETTINGS_ACCESS, {});
+    return { ...DEFAULT_KARYAWAN_SETTINGS_ACCESS, ...(stored || {}) };
+  },
+
+  async saveKaryawanSettingsAccess(nextAccess) {
+    const merged = { ...DEFAULT_KARYAWAN_SETTINGS_ACCESS, ...(nextAccess || {}) };
+    setStorage(STORAGE_KEYS.KARYAWAN_SETTINGS_ACCESS, merged);
+    return { sukses: true, data: merged };
   },
 
   // Daftar notifikasi aktif untuk ikon lonceng pada Header
@@ -983,6 +1018,10 @@ export const api = {
         distributors: getStorage(STORAGE_KEYS.DISTRIBUTORS, DISTRIBUTORS),
         kategori: getStorage(STORAGE_KEYS.KATEGORI, DEFAULT_KATEGORI),
         sop_steps: getStorage(STORAGE_KEYS.SOP, DEFAULT_SOP_STEPS),
+        karyawan_settings_access: {
+          ...DEFAULT_KARYAWAN_SETTINGS_ACCESS,
+          ...getStorage(STORAGE_KEYS.KARYAWAN_SETTINGS_ACCESS, {}),
+        },
         batches: getStorage(STORAGE_KEYS.BATCHES, INITIAL_BATCHES),
         logs: getStorage(STORAGE_KEYS.LOGS, INITIAL_STOCK_LOGS),
         return_logs: getStorage(STORAGE_KEYS.RETURNS, []),
@@ -1007,6 +1046,12 @@ export const api = {
     }
     if (Array.isArray(payload.kategori)) setStorage(STORAGE_KEYS.KATEGORI, payload.kategori);
     if (Array.isArray(payload.sop_steps)) setStorage(STORAGE_KEYS.SOP, payload.sop_steps);
+    if (payload.karyawan_settings_access && typeof payload.karyawan_settings_access === 'object') {
+      setStorage(STORAGE_KEYS.KARYAWAN_SETTINGS_ACCESS, {
+        ...DEFAULT_KARYAWAN_SETTINGS_ACCESS,
+        ...payload.karyawan_settings_access,
+      });
+    }
     if (Array.isArray(payload.logs)) setStorage(STORAGE_KEYS.LOGS, payload.logs);
     if (Array.isArray(payload.return_logs)) setStorage(STORAGE_KEYS.RETURNS, payload.return_logs);
     if (Array.isArray(payload.disposal_logs)) setStorage(STORAGE_KEYS.DISPOSALS, payload.disposal_logs);
@@ -1027,6 +1072,7 @@ export const api = {
     setStorage(STORAGE_KEYS.PROFILE, DEFAULT_PROFILE);
     setStorage(STORAGE_KEYS.KATEGORI, DEFAULT_KATEGORI);
     setStorage(STORAGE_KEYS.SOP, DEFAULT_SOP_STEPS);
+    setStorage(STORAGE_KEYS.KARYAWAN_SETTINGS_ACCESS, DEFAULT_KARYAWAN_SETTINGS_ACCESS);
     return { sukses: true };
   },
 };
