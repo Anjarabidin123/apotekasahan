@@ -679,12 +679,12 @@ export function DashboardPage({
             </div>
           </div>
 
-          <div className="px-3.5 sm:px-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/80">
-            <div className="flex items-center gap-3.5 sm:gap-5 text-[11px] sm:text-xs overflow-x-auto no-scrollbar">
+          <div className="px-3 sm:px-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/80">
+            <div className="flex items-center gap-2.5 sm:gap-3 xl:gap-4 text-[11px] xl:text-xs overflow-x-auto no-scrollbar">
               {[
                 { id: 'semua', label: `Semua (${activeBatches.length})` },
                 { id: 'bisa_diretur', label: `Bisa Diretur (${bisaDireturList.length})` },
-                { id: 'lewat_batas', label: `Lewat Batas Retur (${lewatBatasList.length})` },
+                { id: 'lewat_batas', label: `Lewat Batas (${lewatBatasList.length})` },
                 { id: 'kedaluwarsa', label: `Dekat ED (${kedaluwarsaList.length})` },
                 { id: 'stok', label: `Stok Tipis (${stokTipisList.length})` }
               ].map((t) => (
@@ -714,55 +714,69 @@ export function DashboardPage({
           ) : (
             <>
               <div className="overflow-x-auto hidden sm:block">
-                <table className="w-full text-left text-xs border-collapse">
+                <table className="w-full text-left text-[11px] xl:text-[11.5px] border-collapse">
                   <thead>
-                    <tr className="bg-slate-100/70 border-b border-slate-200 text-slate-600 font-bold text-[11px]">
-                      <th className="py-2.5 pl-4 pr-2">Obat & Batch</th>
-                      <th className="py-2.5 px-2">Distributor</th>
-                      <th className="py-2.5 px-2">Tenggat</th>
-                      <th className="py-2.5 px-2 text-right">Stok & Nilai</th>
-                      <th className="py-2.5 px-2">Status</th>
-                      <th className="py-2.5 pl-2 pr-4 text-right">Aksi</th>
+                    <tr className="bg-slate-100/70 border-b border-slate-200 text-slate-600 font-bold text-[10px] xl:text-[10.5px]">
+                      <th className="py-2 pl-2.5 xl:pl-3 pr-1">Obat & Batch</th>
+                      <th className="py-2 px-1.5 hidden xl:table-cell">Distributor</th>
+                      <th className="py-2 px-1 xl:px-1.5">Tenggat</th>
+                      <th className="py-2 pl-1 pr-2 xl:pr-3 text-right">Stok & Nilai</th>
+                      <th className="py-2 px-1.5 xl:px-2 text-center">Status</th>
+                      <th className="py-2 pl-1.5 pr-2.5 xl:pr-3 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredTableItems.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50/90 transition-colors">
-                        <td className="py-3 pl-4 pr-2 min-w-[145px] max-w-[180px]">
-                          <p className="font-bold text-slate-900 leading-snug line-clamp-2">
+                        <td className="py-2.5 pl-2.5 xl:pl-3 pr-1 min-w-[92px] max-w-[112px] xl:max-w-[140px]">
+                          <p className="font-bold text-slate-900 leading-snug line-clamp-2 text-[11px] xl:text-[11.5px]">
                             {item.nama_obat}
                           </p>
-                          <span className="font-mono text-[11px] font-medium text-slate-500">
+                          <span className="font-mono text-[10px] xl:text-[10.5px] font-medium text-slate-500 block truncate">
                             {item.nomor_batch}
                           </span>
+                          <span
+                            className="xl:hidden text-[9.5px] text-slate-500 block truncate"
+                            title={item.nama_distributor}
+                          >
+                            {item.nama_distributor}
+                          </span>
                         </td>
-                        <td className="py-3 px-2 text-slate-600 max-w-[105px] truncate" title={item.nama_distributor}>
+                        <td className="py-2.5 px-1.5 text-slate-600 max-w-[82px] truncate hidden xl:table-cell text-[11px]" title={item.nama_distributor}>
                           {item.nama_distributor}
                         </td>
-                        <td className="py-3 px-2 whitespace-nowrap tabular-nums">
-                          <span className="font-semibold text-slate-800 block text-[11px]">
-                            {item.batas_retur ? `Retur: ${item.batas_retur}` : 'Tanpa Retur'}
+                        <td className="py-2.5 px-1 xl:px-1.5 whitespace-nowrap tabular-nums">
+                          <span className="font-semibold text-slate-800 block text-[10px] xl:text-[10.5px]">
+                            {item.batas_retur ? (
+                              <>
+                                <span className="xl:hidden">Ret </span>
+                                <span className="hidden xl:inline">Retur: </span>
+                                {item.batas_retur}
+                              </>
+                            ) : (
+                              'Tanpa Retur'
+                            )}
                           </span>
-                          <span className="text-[11px] text-slate-500">
-                            ED: {item.tanggal_kedaluwarsa}
+                          <span className="text-[10px] xl:text-[10.5px] text-slate-500">
+                            ED {item.tanggal_kedaluwarsa}
                           </span>
                         </td>
-                        <td className="py-3 px-2 text-right whitespace-nowrap tabular-nums">
-                          <span className="font-bold text-slate-950 block">
+                        <td className="py-2.5 pl-1 pr-2 xl:pr-3 text-right whitespace-nowrap tabular-nums">
+                          <span className="font-bold text-slate-950 block text-[10.5px] xl:text-[11px]">
                             {hideValue ? '••••••' : formatRupiah(item.nilai_total)}
                           </span>
-                          <span className="text-[11px] font-semibold text-slate-500">
+                          <span className="text-[10px] xl:text-[10.5px] font-semibold text-slate-500">
                             {item.jumlah_saat_ini ?? 0} unit
                           </span>
                         </td>
-                        <td className="py-3 px-2 whitespace-nowrap">
+                        <td className="py-2.5 px-1.5 xl:px-2 text-center whitespace-nowrap">
                           <StatusReturBadge
                             status={item.status_retur}
                             sisaHari={item.sisa_hari_retur}
                             batasRetur={item.batas_retur}
                           />
                         </td>
-                        <td className="py-3 pl-2 pr-4 text-right whitespace-nowrap">
+                        <td className="py-2.5 pl-1.5 pr-2.5 xl:pr-3 text-right whitespace-nowrap">
                           {item.status_retur === 'lewat_batas' ? (
                             <button
                               type="button"
@@ -774,7 +788,7 @@ export function DashboardPage({
                                   batch: item
                                 });
                               }}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                              className={`min-w-[84px] xl:min-w-[92px] inline-flex items-center justify-center px-2 py-1 rounded-lg text-[10px] xl:text-[10.5px] font-bold transition ${
                                 hitungSelisihHari(item.tanggal_kedaluwarsa, refDate) <= 0
                                   ? 'bg-rose-600 hover:bg-rose-700 text-white'
                                   : 'bg-amber-600 hover:bg-amber-700 text-white'
@@ -794,7 +808,7 @@ export function DashboardPage({
                                   batch: item
                                 })
                               }
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition"
+                              className="min-w-[84px] xl:min-w-[92px] inline-flex items-center justify-center px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] xl:text-[10.5px] font-bold transition"
                             >
                               Proses Retur
                             </button>
@@ -806,7 +820,7 @@ export function DashboardPage({
                                   ? onNavigateToPenyesuaian(item)
                                   : onNavigateToInventori(item.nomor_batch)
                               }
-                              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-slate-700 text-[11px] font-bold transition"
+                              className="min-w-[84px] xl:min-w-[92px] inline-flex items-center justify-center px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-slate-700 text-[10px] xl:text-[10.5px] font-bold transition"
                             >
                               Opname
                             </button>

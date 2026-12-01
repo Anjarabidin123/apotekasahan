@@ -477,15 +477,15 @@ export function InventoriBatchPage({
         </div>
 
         <div className="overflow-x-auto hidden md:block">
-          <table className="w-full text-left text-xs border-collapse">
+          <table className="w-full text-left text-[11.5px] border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-[11px]">
-                <th className="py-3 px-4">Nama Obat</th>
-                <th className="py-3 px-3">Distributor / Batch FEFO</th>
-                <th className="py-3 px-3">Tenggat Terdekat</th>
-                <th className="py-3 px-3 text-right">Total Stok &amp; Nilai</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-4 text-right">Detail &amp; Aksi</th>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-[10.5px]">
+                <th className="py-2.5 pl-3 pr-2">Nama Obat</th>
+                <th className="py-2.5 px-2 hidden xl:table-cell">Distributor / Batch FEFO</th>
+                <th className="py-2.5 px-2">Tenggat Terdekat</th>
+                <th className="py-2.5 px-2 text-right">Stok &amp; Nilai</th>
+                <th className="py-2.5 px-2">Status</th>
+                <th className="py-2.5 pl-2 pr-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -497,10 +497,10 @@ export function InventoriBatchPage({
                     onClick={() => setSelectedProductKey(prod.key)}
                     className="hover:bg-emerald-50/35 transition cursor-pointer"
                   >
-                    <td className="py-3 px-4 min-w-[180px]">
+                    <td className="py-2.5 pl-3 pr-2 min-w-[140px] max-w-[185px]">
                       <p className="font-extrabold text-slate-900 leading-tight">{prod.nama_obat}</p>
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                        <span className="text-[11px] font-bold text-emerald-700">
+                        <span className="text-[10.5px] font-bold text-emerald-700">
                           {prod.batches.length} batch terdaftar
                         </span>
                         {showFolderBadge && prod.folderName && (
@@ -510,40 +510,45 @@ export function InventoriBatchPage({
                           </span>
                         )}
                       </div>
+                      {leadBatch && (
+                        <p className="xl:hidden text-[10px] text-slate-500 truncate mt-0.5" title={leadBatch.nama_distributor}>
+                          {leadBatch.nama_distributor} • {leadBatch.nomor_batch}
+                        </p>
+                      )}
                     </td>
 
-                    <td className="py-3 px-3 max-w-[190px]">
+                    <td className="py-2.5 px-2 max-w-[155px] hidden xl:table-cell">
                       {leadBatch && (
                         <>
-                          <p className="text-slate-700 font-medium truncate" title={leadBatch.nama_distributor}>
+                          <p className="text-slate-700 font-medium truncate text-[11px]" title={leadBatch.nama_distributor}>
                             {leadBatch.nama_distributor}
                           </p>
-                          <span className="font-mono text-[11px] text-slate-500">
+                          <span className="font-mono text-[10.5px] text-slate-500">
                             FEFO: {leadBatch.nomor_batch}
                           </span>
                         </>
                       )}
                     </td>
 
-                    <td className="py-3 px-3 whitespace-nowrap tabular-nums">
-                      <span className="font-semibold text-slate-800 block text-[11px]">
+                    <td className="py-2.5 px-2 whitespace-nowrap tabular-nums">
+                      <span className="font-semibold text-slate-800 block text-[10.5px]">
                         {leadBatch?.batas_retur ? `Retur: ${leadBatch.batas_retur}` : 'Tanpa Retur'}
                       </span>
-                      <span className="text-[11px] text-slate-500">ED: {prod.earliestEd}</span>
+                      <span className="text-[10.5px] text-slate-500">ED: {prod.earliestEd}</span>
                     </td>
 
-                    <td className="py-3 px-3 text-right whitespace-nowrap tabular-nums">
-                      <span className="font-extrabold text-slate-950 block">
+                    <td className="py-2.5 px-2 text-right whitespace-nowrap tabular-nums">
+                      <span className="font-extrabold text-slate-950 block text-[11.5px]">
                         {formatRupiah(prod.totalNilai)}
                       </span>
-                      <span className="text-[11px] font-semibold text-emerald-700">
+                      <span className="text-[10.5px] font-semibold text-emerald-700">
                         {prod.totalStok} unit
                       </span>
                     </td>
 
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    <td className="py-2.5 px-2 whitespace-nowrap">
                       {leadBatch && (
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="flex items-center gap-1 flex-wrap">
                           <StatusReturBadge
                             status={leadBatch.status_retur}
                             sisaHari={hitungSelisihHari(leadBatch.batas_retur, tanggalAcuan)}
@@ -559,8 +564,8 @@ export function InventoriBatchPage({
                       )}
                     </td>
 
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 text-[11px] font-bold transition">
+                    <td className="py-2.5 pl-2 pr-3 text-right whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 text-[10.5px] font-bold transition">
                         <span>Buka Batch</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </span>

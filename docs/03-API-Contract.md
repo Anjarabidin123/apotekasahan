@@ -6,9 +6,9 @@
 
 | | |
 |---|---|
-| **Versi Dokumen** | 1.1 |
+| **Versi Dokumen** | 1.2 |
 | **Tanggal Dibuat** | 16 November 2026 |
-| **Terakhir Direvisi** | 19 November 2026 |
+| **Terakhir Direvisi** | 1 Desember 2026 |
 | **Disusun Oleh** | Tim Pengembang A26-CS114 |
 | **Basis URL Utama** | `/api/v1` |
 | **Status** | Acuan Integrasi Frontend & Backend |
@@ -121,7 +121,7 @@ Content-Type: multipart/form-data
     "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
     "pengguna": {
       "id": 1,
-      "nama": "Anni (Komisaris)",
+      "nama": "Pemilik Apotek",
       "email": "admin@apotek.local",
       "role": "admin"
     }
@@ -531,7 +531,7 @@ Endpoint ini mendukung fitur inti aplikasi: memonitor obat yang mendekati batas 
 
 ## BAB 7: ENDPOINT DASHBOARD & ANALISIS (`/api/v1/dashboard`)
 
-### 7.1 Ringkasan Eksekutif (Untuk Pemilik / Bu Anni)
+### 7.1 Ringkasan Eksekutif (Khusus Pemilik / Admin)
 * **Method & URL:** `GET /api/v1/dashboard/ringkasan`
 * **Akses:** Admin
 * **Deskripsi:** Mengembalikan metrik agregasi persediaan, nilai uang yang berisiko hangus, dan distributor paling kritis.
@@ -610,7 +610,7 @@ Endpoint ini mendukung fitur inti aplikasi: memonitor obat yang mendekati batas 
 
 ## BAB 8: ENDPOINT PENGATURAN SISTEM (`/api/v1/pengaturan`)
 
-Halaman ini hanya boleh diakses oleh Admin (Komisaris).
+Pengelolaan inti diatur oleh Pemilik (`admin`), sedangkan `karyawan` dapat mengakses sub-menu Pengaturan yang diizinkan melalui konfigurasi `Hak Akses Karyawan` (khusus SOP bersifat hanya baca bagi `karyawan`).
 
 ### 8.1 Daftar Pengaturan Aktif
 * **Method & URL:** `GET /api/v1/pengaturan`
@@ -675,7 +675,7 @@ Halaman ini hanya boleh diakses oleh Admin (Komisaris).
       "kode_distributor": "DST-003",
       "nama_distributor": "PBF Bina Farma Medan",
       "bulan_sebelum_kedaluwarsa": 1,
-      "keterangan": "Aturan ketat dari distributor, konfirmasi Bu Anni"
+      "keterangan": "Aturan ketat dari distributor, konfirmasi Pemilik Apotek"
     },
     {
       "distributor_id": 7,
@@ -713,6 +713,29 @@ Halaman ini hanya boleh diakses oleh Admin (Komisaris).
     "bulan_sebelum_kedaluwarsa": 3,
     "total_batch_terdampak": 48
   }
+}
+```
+
+---
+
+### 8.5 Pengaturan Hak Akses Menu Karyawan
+* **Method & URL:** `GET /api/v1/pengaturan/akses-karyawan` & `PUT /api/v1/pengaturan/akses-karyawan`
+* **Akses:** `GET` untuk `admin | karyawan`, `PUT` khusus `admin` (Pemilik)
+* **Deskripsi:** Mengambil dan menyimpan izin 10 sub-menu Pengaturan yang dapat dibuka oleh akun `karyawan`. Default: `preferensi`, `ai`, `bantuan` bernilai `true`; selainnya `false`.
+
+**Request/Response `data`:**
+```json
+{
+  "identitas": false,
+  "legalitas": false,
+  "dokumen": false,
+  "operasional": false,
+  "rekanan": false,
+  "kategori": false,
+  "preferensi": true,
+  "ai": true,
+  "cadangan": false,
+  "bantuan": true
 }
 ```
 
@@ -778,7 +801,15 @@ Bagian ini merangkum titik data tambahan yang saat ini dipakai modul frontend (`
 - `GET /api/v1/pengingat/notifikasi` (atau derivasi dari `/pengingat`): Menyediakan daftar peringatan ringkas untuk dropdown lonceng di header (`id`, `title`, `nama_obat`, `nomor_batch`, `detail`, `tone`, `targetPage`).
 - Catatan / pengingat harian pada halaman Kalender (`{ id, date, text, category, done }`) serta ekspor `.ics` (`GET /api/v1/kalender/ekspor-ics?bulan=YYYY-MM`) dan `.csv`.
 
-### 10.3 Pengaturan Profil, Master Kategori, SOP, Folder Rak & Ekspor
-- Profil sarana apotek (`nama_apotek`, `apoteker_pj`, `nib`, `sia`, `sipa`, `alamat`, `telepon`, `whatsapp`, `logo_url`).
-- Pengelolaan master distributor PBF (tambah & hapus), daftar kategori obat (`nama`, `jenis`, `stok_minimum`), folder lokasi rak & pemetaan rak per batch (`lokasi_rak`), serta daftar urutan langkah panduan SOP CDOB (`[{ id, teks }]`).
-- Endpoint ekspor CSV UTF-8 BOM pada daftar batch (`/inventori/ekspor-csv`) dan riwayat opname (`/penyesuaian-stok/ekspor-csv`), serta bundel cadangan/pemulihan JSON pada menu Pengaturan.
+### 10.3 Pengaturan Profil, Master Kategori, SOP, Folder Rak & Cadangan
+- Profil sarana apotek (`nama_apotek`, `pimpinan`, `apoteker_pj`, `sia`, `sipa`, `alamat`, `telepon`, `whatsapp`, `email`, `jam_operasional`, `catatan_kaki_surat`, `format_no_retur`, `tanda_tangan_apj`, `logo_url`; tanpa atribut `nib`).
+- Pengelolaan master distributor PBF (tambah & hapus), daftar kategori obat (`nama`, `jenis`, `stok_minimum`), folder lokasi rak & pemetaan rak per batch (`lokasi_rak`), daftar urutan langkah panduan SOP CDOB (`[{ id, teks }]`), serta matriks izin karyawan (`akses-karyawan`).
+- Bundel cadangan/pemulihan JSON pada menu Pengaturan mencakup `profile`, `settings`, `distributors`, `kategori`, `sop_steps`, `karyawan_settings_access`, `batches`, `logs`, `return_logs`, dan `disposal_logs`.
+
+### 10.4 Laporan & Audit Lintas Batch, Aksi Batch & Ekspor Dokumen
+- **Audit Terpadu Lintas Batch (`GET /api/v1/laporan/audit`)**: Mengembalikan daftar riwayat lintas seluruh batch (gabungan `stock_logs`, `return_logs`, `disposal_logs`) dengan dukungan query filter `kategori` (`semua | opname | retur | pemusnahan | penjualan`), `q`, `petugas` (`pemilik | karyawan`), `dampak` (`berkurang | bertambah | tetap`), `dari` (`YYYY-MM-DD`), `sampai` (`YYYY-MM-DD`), serta ringkasan stok aktif dan nilai retur per distributor PBF.
+- **Tindakan Batch Retur, Dibuang & Prioritas Jual**:
+  - `POST /api/v1/retur` & `GET /api/v1/retur`: Memproses pengembalian batch ke PBF (menurunkan stok, menandai `sudah_diretur` jika stok 0) dan mengambil riwayat retur (`nama_distributor`, `jumlah_diretur`, `nilai_retur`, `catatan`, `petugas`, `tanggal`).
+  - `POST /api/v1/batches/:id/dibuang` & `GET /api/v1/dibuang`: Mencatat pemusnahan batch kedaluwarsa (`jumlah_dibuang`, `nilai_dibuang`, `alasan`, `petugas`, `tanggal`) dan menandai `status_retur`/`status_batch: "dibuang"` bila stok habis.
+  - `POST /api/v1/batches/:id/prioritas-jual`: Menandai batch lewat batas retur yang belum kedaluwarsa (`prioritas_jual: true`) beserta opsional pencatatan unit terjual ke log stok.
+- **Ekspor Dokumen (`GET /api/v1/laporan/ekspor?format=csv|xlsx|xls|pdf|docx|json`)**: Endpoint generator file dokumen untuk mendukung pilihan ekspor di dialog Beranda dan halaman Laporan & Audit (saat ini `CSV` diproses langsung di browser; format `PDF`, `Word`, `Excel`, `XLSX`, `JSON` disiapkan untuk integrasi backend atau ekspor klien lanjutan).

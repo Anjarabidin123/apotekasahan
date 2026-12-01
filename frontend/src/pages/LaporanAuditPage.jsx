@@ -642,17 +642,17 @@ export function LaporanAuditPage({ onNavigateToOpname }) {
 
             {/* Tampilan Tabel Desktop */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+              <table className="w-full text-left text-[11.5px] border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-[11px]">
-                    <th className="py-2.5 pl-4 pr-2">Waktu</th>
-                    <th className="py-2.5 px-2">Kategori</th>
-                    <th className="py-2.5 px-2">Obat &amp; Batch</th>
-                    <th className="py-2.5 px-2">Distributor PBF</th>
-                    <th className="py-2.5 px-2 text-right">Perubahan</th>
-                    <th className="py-2.5 px-2 text-right">Nilai</th>
-                    <th className="py-2.5 px-2">Keterangan</th>
-                    <th className="py-2.5 pl-2 pr-4">Petugas</th>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-[10.5px]">
+                    <th className="py-2.5 pl-3 pr-1.5">Waktu</th>
+                    <th className="py-2.5 px-1.5">Kategori</th>
+                    <th className="py-2.5 px-1.5">Obat &amp; Batch</th>
+                    <th className="py-2.5 px-1.5 hidden xl:table-cell">Distributor PBF</th>
+                    <th className="py-2.5 px-1.5 text-right">Perubahan</th>
+                    <th className="py-2.5 px-1.5 text-right">Nilai</th>
+                    <th className="py-2.5 px-1.5">Keterangan</th>
+                    <th className="py-2.5 pl-1.5 pr-3">Petugas</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -660,28 +660,31 @@ export function LaporanAuditPage({ onNavigateToOpname }) {
                     const meta = CATEGORY_META[rec.category] || CATEGORY_META.opname;
                     return (
                       <tr key={rec.key} className="hover:bg-slate-50/80 transition-colors align-top">
-                        <td className="py-3 pl-4 pr-2 whitespace-nowrap text-[11px] text-slate-500 tabular-nums">
+                        <td className="py-2.5 pl-3 pr-1.5 whitespace-nowrap text-[10.5px] text-slate-500 tabular-nums">
                           {rec.tanggal}
                         </td>
-                        <td className="py-3 px-2 whitespace-nowrap">
+                        <td className="py-2.5 px-1.5 whitespace-nowrap">
                           <span
-                            className={`inline-block text-[10.5px] font-bold px-2 py-0.5 rounded-full border ${meta.badgeClass}`}
+                            className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${meta.badgeClass}`}
                           >
                             {meta.label}
                           </span>
                         </td>
-                        <td className="py-3 px-2 min-w-[160px]">
+                        <td className="py-2.5 px-1.5 min-w-[130px] max-w-[165px]">
                           <p className="font-bold text-slate-900 leading-snug">{rec.nama_obat}</p>
-                          <p className="font-mono text-[11px] text-slate-500">
+                          <p className="font-mono text-[10.5px] text-slate-500">
                             {rec.nomor_batch} • {rec.jumlah_sebelum} → {rec.jumlah_sesudah}
                           </p>
+                          <p className="xl:hidden text-[10px] text-slate-500 truncate" title={rec.nama_distributor}>
+                            {rec.nama_distributor}
+                          </p>
                         </td>
-                        <td className="py-3 px-2 text-slate-600 max-w-[160px] truncate" title={rec.nama_distributor}>
+                        <td className="py-2.5 px-1.5 text-slate-600 max-w-[125px] truncate hidden xl:table-cell text-[11px]" title={rec.nama_distributor}>
                           {rec.nama_distributor}
                         </td>
-                        <td className="py-3 px-2 text-right whitespace-nowrap">
+                        <td className="py-2.5 px-1.5 text-right whitespace-nowrap">
                           <span
-                            className={`inline-block text-[10.5px] font-extrabold px-2 py-0.5 rounded-full tabular-nums ${
+                            className={`inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full tabular-nums ${
                               rec.selisih < 0
                                 ? 'bg-rose-100 text-rose-700'
                                 : rec.selisih > 0
@@ -692,13 +695,13 @@ export function LaporanAuditPage({ onNavigateToOpname }) {
                             {rec.selisih > 0 ? `+${rec.selisih}` : rec.selisih} unit
                           </span>
                         </td>
-                        <td className="py-3 px-2 text-right whitespace-nowrap font-bold text-slate-800 tabular-nums">
+                        <td className="py-2.5 px-1.5 text-right whitespace-nowrap font-bold text-slate-800 tabular-nums text-[11px]">
                           {rec.nilai_estimasi > 0 ? formatRupiah(rec.nilai_estimasi) : '-'}
                         </td>
-                        <td className="py-3 px-2 text-slate-600 max-w-[230px] leading-relaxed">
+                        <td className="py-2.5 px-1.5 text-slate-600 max-w-[185px] leading-snug text-[11px]">
                           {rec.alasan}
                         </td>
-                        <td className="py-3 pl-2 pr-4 whitespace-nowrap font-semibold text-slate-800">
+                        <td className="py-2.5 pl-1.5 pr-3 whitespace-nowrap font-semibold text-slate-800 text-[11px]">
                           {rec.petugas}
                         </td>
                       </tr>

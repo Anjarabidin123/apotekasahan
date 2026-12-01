@@ -571,22 +571,22 @@ export function FakturInputPage({ onBatchSaved }) {
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-100 text-slate-600 font-bold text-[11px]">
-                    <th className="py-3 px-4">Nama Obat</th>
-                    <th className="py-3 px-4">Nomor Batch</th>
-                    <th className="py-3 px-4">Tgl Kedaluwarsa</th>
-                    <th className="py-3 px-4">Jumlah</th>
-                    <th className="py-3 px-4">Harga Beli (Rp)</th>
-                    <th className="py-3 px-4 text-center">Hapus</th>
+                    <th className="py-2.5 pl-3 pr-2">Nama Obat</th>
+                    <th className="py-2.5 px-2">Nomor Batch</th>
+                    <th className="py-2.5 px-2">Tgl Kedaluwarsa</th>
+                    <th className="py-2.5 px-2">Jumlah</th>
+                    <th className="py-2.5 px-2">Harga Beli (Rp)</th>
+                    <th className="py-2.5 pl-2 pr-3 text-center">Hapus</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {items.map((item, idx) => (
                     <tr key={idx} className="hover:bg-slate-50/70 transition">
-                      <td className="py-2.5 px-4">
+                      <td className="py-2.5 pl-3 pr-2">
                         <select
                           value={item.obat_id}
                           onChange={(e) => updateItem(idx, 'obat_id', e.target.value)}
-                          className="w-full text-xs h-9 px-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500 font-semibold"
+                          className="w-full text-xs h-9 px-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500 font-semibold"
                         >
                           {obatList.map((o) => (
                             <option key={o.id} value={o.id}>
@@ -595,41 +595,41 @@ export function FakturInputPage({ onBatchSaved }) {
                           ))}
                         </select>
                       </td>
-                      <td className="py-2.5 px-4">
+                      <td className="py-2.5 px-2">
                         <input
                           type="text"
                           value={item.nomor_batch}
                           onChange={(e) => updateItem(idx, 'nomor_batch', e.target.value)}
-                          className="w-full text-xs h-9 px-2.5 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          className="w-full text-xs h-9 px-2 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         />
                       </td>
-                      <td className="py-2.5 px-4">
+                      <td className="py-2.5 px-2">
                         <input
                           type="date"
                           value={item.tanggal_kedaluwarsa}
                           onChange={(e) => updateItem(idx, 'tanggal_kedaluwarsa', e.target.value)}
-                          className="w-full text-xs h-9 px-2.5 rounded-xl border border-slate-200 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          className="w-full text-xs h-9 px-2 rounded-xl border border-slate-200 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         />
                       </td>
-                      <td className="py-2.5 px-4 w-28">
+                      <td className="py-2.5 px-2 w-24">
                         <input
                           type="number"
                           min="1"
                           value={item.jumlah}
                           onChange={(e) => updateItem(idx, 'jumlah', e.target.value)}
-                          className="w-full text-xs h-9 px-2.5 rounded-xl border border-slate-200 text-center font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          className="w-full text-xs h-9 px-2 rounded-xl border border-slate-200 text-center font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         />
                       </td>
-                      <td className="py-2.5 px-4 w-40">
+                      <td className="py-2.5 px-2 w-32">
                         <input
                           type="number"
                           step="500"
                           value={item.harga_beli_satuan}
                           onChange={(e) => updateItem(idx, 'harga_beli_satuan', e.target.value)}
-                          className="w-full text-xs h-9 px-2.5 rounded-xl border border-slate-200 text-right font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          className="w-full text-xs h-9 px-2 rounded-xl border border-slate-200 text-right font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         />
                       </td>
-                      <td className="py-2.5 px-4 text-center">
+                      <td className="py-2.5 pl-2 pr-3 text-center">
                         <button
                           type="button"
                           onClick={() => handleRemoveRow(idx)}
