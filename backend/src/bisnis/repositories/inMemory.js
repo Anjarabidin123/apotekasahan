@@ -18,9 +18,11 @@ function buatRepoMemori(awal = {}) {
     batch: [],
     penyesuaian_stok: [],
     riwayat_inferensi: [],
+    retur_batch: [],
+    pembuangan_batch: [],
     ...salin(awal),
   };
-  const seq = { penyesuaian_stok: db.penyesuaian_stok.length, riwayat_inferensi: db.riwayat_inferensi.length };
+  const seq = { penyesuaian_stok: db.penyesuaian_stok.length, riwayat_inferensi: db.riwayat_inferensi.length, retur_batch: db.retur_batch.length, pembuangan_batch: db.pembuangan_batch.length };
   const sekarang = () => new Date().toISOString();
 
   function gabungBatch(b) {
@@ -40,6 +42,20 @@ function buatRepoMemori(awal = {}) {
       aturan_retur_bulan: a ? a.bulan_sebelum_kedaluwarsa : null,
     };
   }
+
+  function riwayatTindakan(r) {
+    const b = db.batch.find((x) => x.id === r.batch_id);
+    const g = b ? gabungBatch(b) : {};
+    return {
+      ...salin(r),
+      tanggal: r.created_at,
+      nama_obat: g.nama_obat,
+      nomor_batch: g.nomor_batch,
+      nama_distributor: g.nama_distributor,
+      petugas: (db.pengguna.find((u) => u.id === r.user_id) || {}).nama || null,
+    };
+  }
+  const urutTerbaru = (a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id);
 
   const repo = {
     _db: () => db,
@@ -115,6 +131,22 @@ function buatRepoMemori(awal = {}) {
           alasan: p.alasan,
           petugas: (db.pengguna.find((u) => u.id === p.user_id) || {}).nama || null,
         }));
+    },
+    async catatRetur(rec) {
+      const baris = { id: ++seq.retur_batch, ...salin(rec), created_at: sekarang() };
+      db.retur_batch.push(baris);
+      return salin(baris);
+    },
+    async daftarRetur() {
+      return db.retur_batch.map((r) => riwayatTindakan(r)).sort(urutTerbaru);
+    },
+    async catatPembuangan(rec) {
+      const baris = { id: ++seq.pembuangan_batch, ...salin(rec), created_at: sekarang() };
+      db.pembuangan_batch.push(baris);
+      return salin(baris);
+    },
+    async daftarPembuangan() {
+      return db.pembuangan_batch.map((r) => riwayatTindakan(r)).sort(urutTerbaru);
     },
     async catatInferensi(rec) {
       db.riwayat_inferensi.push({ id: ++seq.riwayat_inferensi, ...salin(rec), created_at: sekarang() });

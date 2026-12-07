@@ -47,6 +47,36 @@ function buatSkema(konfigurasi) {
       alasan: Joi.string().allow('', null).max(500),
     }).messages(pesanUmum),
 
+    retur: Joi.object({
+      items: Joi.array().items(Joi.object({
+        batch_id: Joi.number().integer().min(1).required(),
+        jumlah_retur: Joi.number().integer().allow(null),
+        catatan: Joi.string().allow('', null).max(500),
+      }).messages(pesanUmum)).min(1).max(200).required(),
+      catatan: Joi.string().allow('', null).max(500),
+    }).messages({ ...pesanUmum, 'array.min': 'Minimal satu batch harus dipilih' }),
+
+    buang: Joi.object({
+      jumlah_dibuang: Joi.number().integer().allow(null),
+      alasan: Joi.string().allow('', null).max(500),
+    }).messages(pesanUmum),
+
+    prioritasJual: Joi.object({
+      jumlah_terjual: Joi.number().integer().allow(null),
+      catatan: Joi.string().allow('', null).max(500),
+    }).messages(pesanUmum),
+
+    penyesuaianMassal: Joi.object({
+      items: Joi.array().items(Joi.object({
+        batch_id: Joi.number().integer().min(1),
+        nomor_batch: Joi.string().max(50),
+        nama_obat: Joi.string().max(200),
+        jumlah_sesudah: Joi.number().integer().required(),
+        alasan: Joi.string().allow('', null).max(500),
+      }).or('batch_id', 'nomor_batch').messages({ ...pesanUmum, 'object.missing': 'Isi batch_id atau nomor_batch' })).min(1).max(2000).required(),
+      alasan: Joi.string().allow('', null).max(500),
+    }).messages(pesanUmum),
+
     queryPengingat: Joi.object({
       tipe: Joi.string().valid('semua', 'retur', 'lewat_batas', 'kedaluwarsa', 'stok_menipis').default('semua'),
       limit: Joi.number().integer().min(1).max(5000),

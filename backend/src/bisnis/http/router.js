@@ -88,6 +88,33 @@ function buatRouterBisnis({ bisnis, auth = {} } = {}) {
     return ok(res, 'Stok berhasil disesuaikan', await bisnis.penyesuaian.sesuaikan(body, req.user));
   }));
 
+  r.post('/penyesuaian-stok/massal', wajibLogin, h(async (req, res) => {
+    const body = validasi(skema.penyesuaianMassal, req.body || {});
+    const hasil = await bisnis.penyesuaian.sesuaikanMassal(body, req.user);
+    return ok(res, `${hasil.jumlah_berhasil} dari ${hasil.total_baris} baris berhasil disesuaikan`, hasil);
+  }));
+
+  // ---- Retur, pembuangan, prioritas jual (triage #7-#9) ----
+  r.post('/retur', wajibLogin, h(async (req, res) => {
+    const body = validasi(skema.retur, req.body || {});
+    const hasil = await bisnis.tindakanStok.catatRetur(body, req.user);
+    return ok(res, `${hasil.jumlah_diproses} batch berhasil dicatat returnya`, hasil, {}, 201);
+  }));
+  r.get('/retur', wajibLogin, h(async (req, res) => ok(res, 'Riwayat retur berhasil dimuat', await bisnis.tindakanStok.riwayatRetur())));
+
+  r.post(['/batches/:id/buang', '/batch/:id/buang'], wajibLogin, h(async (req, res) => {
+    const { id } = validasi(skema.paramId, req.params);
+    const body = validasi(skema.buang, req.body || {});
+    return ok(res, 'Pembuangan batch berhasil dicatat', await bisnis.tindakanStok.catatDibuang(id, body, req.user), {}, 201);
+  }));
+  r.get('/pembuangan', wajibLogin, h(async (req, res) => ok(res, 'Riwayat pembuangan berhasil dimuat', await bisnis.tindakanStok.riwayatPembuangan())));
+
+  r.patch(['/batches/:id/prioritas-jual', '/batch/:id/prioritas-jual'], wajibLogin, h(async (req, res) => {
+    const { id } = validasi(skema.paramId, req.params);
+    const body = validasi(skema.prioritasJual, req.body || {});
+    return ok(res, 'Batch ditandai prioritas jual', await bisnis.tindakanStok.tandaiPrioritasJual(id, body, req.user));
+  }));
+
   r.get('/batches/:id/penyesuaian', wajibLogin, h(async (req, res) => {
     const { id } = validasi(skema.paramId, req.params);
     return ok(res, 'Riwayat penyesuaian berhasil dimuat', await bisnis.penyesuaian.riwayat(id));
@@ -103,6 +130,24 @@ function buatRouterBisnis({ bisnis, auth = {} } = {}) {
   r.get('/batches/:id', wajibLogin, h(async (req, res) => {
     const { id } = validasi(skema.paramId, req.params);
     return ok(res, 'Detail batch berhasil dimuat', await bisnis.laporan.detailBatch(id));
+  }));
+
+  // ---- Kalender (openapi: /kalender/milestones, /kalender/export.ics; docs/03 §10.2: /kalender/ekspor-ics) ----
+  r.get('/kalender/milestones', wajibLogin, h(async (req, res) => {
+    const { rentang, items } = await bisnis.laporan.milestoneBulanan(req.query);
+    return res.json({ sukses: true, pesan: 'Daftar tenggat kalender berhasil dimuat', bulan: rentang.bulan, tahun: rentang.tahun, total_kejadian: items.length, data: items });
+  }));
+
+  r.get(['/kalender/export.ics', '/kalender/ekspor-ics'], wajibLogin, h(async (req, res) => {
+    const { rentang, teks } = await bisnis.laporan.kalenderIcs(req.query);
+    res.set('Content-Type', 'text/calendar; charset=utf-8');
+    res.set('Content-Disposition', `attachment; filename="simaaf-kalender-${rentang.bulan_awal}${rentang.bulan_awal === rentang.bulan_akhir ? '' : `_${rentang.bulan_akhir}`}.ics"`);
+    return res.send(teks);
+  }));
+
+  r.get('/kalender/hari-libur', wajibLogin, h(async (req, res) => {
+    const { daftar, tahun, lengkap } = bisnis.laporan.hariLibur(req.query.tahun);
+    return ok(res, 'Hari libur nasional berhasil dimuat', daftar, { meta: { tahun, data_tersedia: lengkap } });
   }));
 
   // ---- Dashboard ----
