@@ -1,13 +1,20 @@
 'use strict';
 
 const { buatApp } = require('./app');
-const { buatBisnis, buatRepoMemori, buatKlienDariEnv } = require('./bisnis');
-const { dataAwal } = require('../test-support/fixture');
+const { buatBisnis, buatRepoMemori, buatRepoPostgres, buatKlienDariEnv } = require('./bisnis');
+const { buatPool } = require('./db');
 
 const env = process.env;
 
-// sementara pake data memori dulu, nanti ganti ke postgres kalo db nya udah jadi
-const bisnis = buatBisnis({ repo: buatRepoMemori(dataAwal()), prediksi: buatKlienDariEnv(env) });
+function buatRepo() {
+  if (env.DATABASE_URL) return { repo: buatRepoPostgres(buatPool(env.DATABASE_URL)), sumber: 'postgres' };
+  if (env.NODE_ENV === 'production') throw new Error('DATABASE_URL wajib diisi di production');
+  const { dataAwal } = require('../test-support/fixture');
+  return { repo: buatRepoMemori(dataAwal()), sumber: 'memori (DATABASE_URL kosong)' };
+}
+
+const { repo, sumber } = buatRepo();
+const bisnis = buatBisnis({ repo, prediksi: buatKlienDariEnv(env) });
 
 const app = buatApp({
   bisnis,
@@ -17,7 +24,7 @@ const app = buatApp({
 
 const port = Number(env.PORT) || 5000;
 const server = app.listen(port, () => {
-  console.log(`[simaaf] server jalan di http://localhost:${port}/api/v1`);
+  console.log(`[simaaf] server jalan di http://localhost:${port}/api/v1, data: ${sumber}`);
 });
 
 for (const sinyal of ['SIGTERM', 'SIGINT']) {
