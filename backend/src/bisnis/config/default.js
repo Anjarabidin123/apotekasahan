@@ -31,8 +31,8 @@ const KONFIGURASI_DEFAULT = Object.freeze({
 
   risiko: Object.freeze({
     // [A-06] Ambang label risiko dari skor 0..1. Perlu kalibrasi Fachri/Umar.
-    ambangTinggi: 0.75,
-    ambangSedang: 0.5,
+    ambangTinggi: 0.7,
+    ambangSedang: 0.4,
     // [A-07] 'model' = pakai kategori_risiko dari FastAPI bila ada & valid,
     // jatuh ke ambang di atas kalau tidak ada. 'ambang' = selalu pakai ambang backend.
     sumberLabel: 'model',
@@ -41,7 +41,7 @@ const KONFIGURASI_DEFAULT = Object.freeze({
     saatGagal: 'kosongkan',
     // [A-09] Fitur model dihitung relatif ke tanggal acuan, jadi skor dihitung
     // ulang saat tanggal acuan / aturan retur berubah.
-    hitungUlangSaatTanggalAcuanBerubah: true,
+    hitungUlangSaatTanggalAcuanBerubah: false,
     hitungUlangSaatAturanReturBerubah: true,
     paralelMaks: 5,
   }),
@@ -50,6 +50,10 @@ const KONFIGURASI_DEFAULT = Object.freeze({
     // [A-10] Kontrak docs/03-API-Contract.md §9.1
     path: '/predict-risk',
     timeoutMs: 5000,
+    // [A-16] 'fastapi' = format ai-service/main.py (Fachri); 'kontrak' = docs/03 §9.1.
+    format: 'fastapi',
+    // [A-26] ASUMSI: belum ada sumber data penjualan harian & resep di backend.
+    bawaan: Object.freeze({ rata_rata_penjualan_harian: 0, perlu_resep: false }),
   }),
 
   pengingat: Object.freeze({

@@ -62,14 +62,13 @@ test('TC-REM-005: ubah tanggal acuan => pengingat dihitung ulang', async () => {
   const { bisnis, repo, jalankanLatar } = siapkan();
   const hasil = await bisnis.pengaturan.ubah({ tanggal_acuan: '2026-12-01' });
   assert.equal(hasil.pengaturan.tanggal_acuan, '2026-12-01');
-  assert.equal(hasil.hitung_ulang_skor.dijadwalkan, true);
+  assert.equal(hasil.hitung_ulang_skor, null); // [A-09] fitur model statis
   const p = await bisnis.laporan.daftarPengingat();
   // batch 1 (batas 2026-11-15) sekarang lewat batas
   assert.ok(p.daftar.lewat_batas_retur.some((i) => i.batch_id === 1));
   // status tersimpan di DB ikut diperbarui
   assert.equal((await repo.ambilBatch(1)).status_retur, 'lewat_batas');
   await jalankanLatar();
-  assert.notEqual((await repo.ambilBatch(1)).skor_risiko, null); // skor dihitung ulang (stub)
 });
 
 test('notifikasi header: satu per batch, prioritas lewat batas > retur > stok', async () => {
@@ -201,7 +200,7 @@ test('klien HTTP: kirim fitur + header rahasia, simpan skor & label', async () =
     diterima = { url, opt };
     return { ok: true, status: 200, json: async () => ({ sukses: true, skor_risiko: 0.8145, kategori_risiko: 'tinggi' }) };
   };
-  const prediksi = buatKlienHttp({ baseUrl: 'http://ai.test/', rahasia: 'r4h4s1a', fetchFn: fetchOk });
+  const prediksi = buatKlienHttp({ baseUrl: 'http://ai.test/', rahasia: 'r4h4s1a', format: 'kontrak', fetchFn: fetchOk });
   const { bisnis, repo } = siapkan({ prediksi });
   await bisnis.batchMasuk.setelahTersimpan([6]);
   assert.equal(diterima.url, 'http://ai.test/predict-risk');

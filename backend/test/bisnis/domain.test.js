@@ -65,14 +65,14 @@ test('distributor tanpa aturan memakai default 6 bulan', () => {
 });
 
 test('label risiko dari ambang', () => {
-  assert.equal(risiko.labelDariSkor(0.75, K), 'tinggi');
-  assert.equal(risiko.labelDariSkor(0.7499, K), 'sedang');
-  assert.equal(risiko.labelDariSkor(0.5, K), 'sedang');
-  assert.equal(risiko.labelDariSkor(0.1, K), 'rendah');
+  assert.equal(risiko.labelDariSkor(0.7, K), 'tinggi');
+  assert.equal(risiko.labelDariSkor(0.6999, K), 'sedang');
+  assert.equal(risiko.labelDariSkor(0.4, K), 'sedang');
+  assert.equal(risiko.labelDariSkor(0.39, K), 'rendah');
   assert.equal(risiko.labelDariSkor(null, K), 'belum_tersedia');
   const K2 = buatKonfigurasi({ risiko: { ambangTinggi: 0.9 } });
   assert.equal(risiko.labelDariSkor(0.8, K2), 'sedang');
-  assert.equal(K2.risiko.ambangSedang, 0.5); // override sebagian tidak menghapus nilai lain
+  assert.equal(K2.risiko.ambangSedang, 0.4); // override sebagian tidak menghapus nilai lain
 });
 
 test('respons prediksi: skor di luar 0..1 ditolak, kategori model dipakai bila valid', () => {

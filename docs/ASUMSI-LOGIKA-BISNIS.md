@@ -24,6 +24,7 @@ Status: ⏳ = menunggu jawaban, ✅ = sudah jelas dari dokumen tim (tinggal diko
 | — ⏳ | **Endpoint yang saya isi**: `GET/PUT /pengaturan`, `GET /pengaturan/aturan-retur`, `PUT /pengaturan/aturan-retur/:id`, `GET /pengingat`, `GET /pengingat/notifikasi`, `POST /penyesuaian-stok`, `GET /batches/:id/penyesuaian`, `GET /batches`, `GET /batches/:id`, `GET /dashboard/ringkasan`, plus usulan `POST /risiko/hitung-ulang`. `GET /batches` bisa bentrok dengan modul batch Charlene; mohon diputuskan siapa yang memegang. | Hapus route yang tidak dipakai di `http/router.js`. |
 | — ⏳ | **Belum dibuat (butuh perubahan skema dulu)**: catat retur (`POST /retur`), catat dibuang, prioritas jual (triage #7–#9), opname massal (`/penyesuaian-stok/massal`). Perlu tabel log retur/pembuangan dan kolom `prioritas_jual`. Sesuai plan, perubahan skema diumumkan dulu. | — |
 | — ⏳ | **Env baru** (untuk `.env.example`, tanpa nilai rahasia): `PREDIKSI_MODE` (`http`/`stub`/`mati`), `PREDIKSI_URL`, `PREDIKSI_SECRET`, `PREDIKSI_TIMEOUT_MS`. | — |
+| A-25 ⏳ | **Fungsi daftar tenggat per tanggal (`domain/tenggat.js` & `bisnis.laporan.daftarTenggat`)**: sudah dibuat untuk rentang bulan `YYYY-MM` inklusif (`{ bulan_awal, bulan_akhir }` atau shorthand `{ bulan }`), memakai ulang `domain/retur.js` (`hitungKolomRetur` & `batchAktif`) tanpa duplikasi rumus, dan **belum dipasang di `http/router.js`** serta tidak menambah tabel baru. | Pasang endpoint di router bila kontrak API kalender sudah disepakati. |
 
 ## B. Untuk PIC / Bu Anni (lewat penghubung UMKM)
 
@@ -62,6 +63,7 @@ Status: ⏳ = menunggu jawaban, ✅ = sudah jelas dari dokumen tim (tinggal diko
 - A-22: validasi "tanggal kedaluwarsa tidak boleh lampau" (TC-INP-007) memakai **tanggal acuan** sebagai "hari ini", supaya konsisten dengan data simulasi.
 - A-14: batch yang sudah diretur/dibuang ditolak saat penyesuaian stok (422 `ERR_BATCH_TIDAK_AKTIF`).
 - `POST /penyesuaian-stok` membalas **200** (sesuai contoh §6.1), walau tabel kode status §1.3 menyebut 201.
+- A-25: `bisnis.laporan.daftarTenggat({ bulan_awal, bulan_akhir, bulan, jenis, hanya_aktif })` (dan fungsi murni `domain/tenggat.daftarTenggatPerTanggal`) mengembalikan `{ tanggal_acuan, rentang, ringkasan, per_tanggal }`. Array `per_tanggal` bersifat *sparse* (hanya tanggal yang punya minimal 1 tenggat, terurut menaik `YYYY-MM-DD`), memisahkan `batas_retur` dan `kedaluwarsa` sekaligus menyediakan gabungan `item` (batas retur lebih dulu). Default hanya memuat batch aktif (`hanya_aktif: true`); `sudah_lewat` mengikuti `[A-05]` untuk batas retur (`sisa_hari < 0`) dan `[A-19]` untuk kedaluwarsa (`sisa_hari <= 0`); distributor aturan 0 bulan tidak menghasilkan tenggat retur. Belum di-mount ke router utama.
 
 ---
 

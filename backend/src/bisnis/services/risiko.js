@@ -31,7 +31,7 @@ function buatLayananRisiko(ctx) {
 
     let hasil;
     try {
-      const respons = await prediksi.prediksi(fitur);
+      const respons = await prediksi.prediksi(fitur, batch);
       const { skor_risiko, status_risiko } = risiko.bacaResponsPrediksi(respons, konfigurasi);
       hasil = { skor_risiko, status_risiko, keterangan: null, sumber: prediksi.nama || 'prediksi' };
       await catatInferensi({ batch_id: batch.id, skor_risiko, status: 'sukses', input_features: fitur, response_raw: respons });
