@@ -26,6 +26,7 @@ function rencanakanPenyesuaian(batch, { jumlah_sesudah, alasan, user_id }, konfi
       selisih: sesudah - sebelum,
       alasan: alasan ? String(alasan).trim() : null,
       user_id,
+      jenis: 'opname',
     },
     perubahanBatch: {
       jumlah_saat_ini: sesudah,

@@ -13,7 +13,7 @@
 
 const KOLOM_BATCH_BOLEH_DIUBAH = new Set([
   'jumlah_saat_ini', 'nilai_total', 'batas_retur', 'status_retur',
-  'skor_risiko', 'status_risiko', 'keterangan',
+  'skor_risiko', 'status_risiko', 'keterangan', 'prioritas_jual', 'prioritas_jual_pada',
 ]);
 
 const SELECT_BATCH = `
@@ -100,9 +100,9 @@ function buatRepo(exec, pool) {
     },
     async catatPenyesuaian(log) {
       const rows = await q(
-        `INSERT INTO penyesuaian_stok (batch_id, jumlah_sebelum, jumlah_sesudah, selisih, alasan, user_id)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [log.batch_id, log.jumlah_sebelum, log.jumlah_sesudah, log.selisih, log.alasan, log.user_id]
+        `INSERT INTO penyesuaian_stok (batch_id, jumlah_sebelum, jumlah_sesudah, selisih, alasan, user_id, jenis)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [log.batch_id, log.jumlah_sebelum, log.jumlah_sesudah, log.selisih, log.alasan, log.user_id, log.jenis || 'opname']
       );
       return rows[0];
     },
@@ -113,6 +113,43 @@ function buatRepo(exec, pool) {
            FROM penyesuaian_stok pz LEFT JOIN pengguna u ON u.id = pz.user_id
           WHERE pz.batch_id = $1 ORDER BY pz.created_at DESC, pz.id DESC`,
         [batchId]
+      );
+    },
+    // Butuh migration draft 010 (tabel retur_batch & pembuangan_batch).
+    async catatRetur(rec) {
+      const rows = await q(
+        `INSERT INTO retur_batch (batch_id, distributor_id, jumlah_diretur, nilai_retur, catatan, penyesuaian_id, user_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [rec.batch_id, rec.distributor_id, rec.jumlah_diretur, rec.nilai_retur, rec.catatan, rec.penyesuaian_id ?? null, rec.user_id]
+      );
+      return rows[0];
+    },
+    async daftarRetur() {
+      return q(
+        `SELECT r.id, r.batch_id, r.jumlah_diretur, r.nilai_retur, r.catatan, r.created_at AS tanggal,
+                o.nama_obat, b.nomor_batch, d.nama AS nama_distributor, u.nama AS petugas
+           FROM retur_batch r
+           JOIN batch b ON b.id = r.batch_id JOIN obat o ON o.id = b.obat_id
+           JOIN distributor d ON d.id = r.distributor_id LEFT JOIN pengguna u ON u.id = r.user_id
+          ORDER BY r.created_at DESC, r.id DESC`
+      );
+    },
+    async catatPembuangan(rec) {
+      const rows = await q(
+        `INSERT INTO pembuangan_batch (batch_id, jumlah_dibuang, nilai_dibuang, alasan, penyesuaian_id, user_id)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+        [rec.batch_id, rec.jumlah_dibuang, rec.nilai_dibuang, rec.alasan, rec.penyesuaian_id ?? null, rec.user_id]
+      );
+      return rows[0];
+    },
+    async daftarPembuangan() {
+      return q(
+        `SELECT r.id, r.batch_id, r.jumlah_dibuang, r.nilai_dibuang, r.alasan, r.created_at AS tanggal,
+                o.nama_obat, b.nomor_batch, u.nama AS petugas
+           FROM pembuangan_batch r
+           JOIN batch b ON b.id = r.batch_id JOIN obat o ON o.id = b.obat_id
+           LEFT JOIN pengguna u ON u.id = r.user_id
+          ORDER BY r.created_at DESC, r.id DESC`
       );
     },
     async catatInferensi(rec) {

@@ -51,6 +51,7 @@ function perkayaBatch(row, pengaturan, konfigurasi) {
     sudah_kedaluwarsa: sisaHariExp !== null && sisaHariExp <= 0, // [A-19] ED hari ini dianggap sudah kedaluwarsa
     aktif: retur.batchAktif({ ...row, status_retur }),
     keterangan: row.keterangan ?? null,
+    prioritas_jual: Boolean(row.prioritas_jual),
     _nilaiSen: nilaiSen,
   };
 }
