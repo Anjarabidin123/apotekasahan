@@ -1,9 +1,18 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const express = require('express');
 const { GalatBisnis } = require('../lib/galat');
 const tgl = require('../lib/tanggal');
 const { buatSkema } = require('./skema');
+
+function cocokRahasia(diterima, diharapkan) {
+  if (typeof diterima !== 'string' || typeof diharapkan !== 'string' || !diharapkan) return false;
+  const a = Buffer.from(diterima, 'utf8');
+  const b = Buffer.from(diharapkan, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 /**
  * Router Express untuk endpoint milik logika bisnis. Router ini TIDAK membuat
@@ -42,9 +51,27 @@ function validasi(skema, nilai) {
   return value;
 }
 
-function buatRouterBisnis({ bisnis, auth = {} } = {}) {
+function buatRouterBisnis({ bisnis, auth = {}, cronSecret } = {}) {
   if (!bisnis) throw new Error('bisnis wajib diisi');
   const { wajibLogin, wajibAdmin } = { ...authDefault, ...auth };
+  const rahasiaCron = typeof cronSecret === 'string' ? cronSecret.trim() : '';
+  function wajibCron(req, res, next) {
+    if (!rahasiaCron) {
+      return res.status(503).json({
+        sukses: false,
+        pesan: 'Endpoint cron belum dikonfigurasi (CRON_SECRET kosong)',
+        error_kode: 'CRON_TIDAK_AKTIF',
+      });
+    }
+    if (!cocokRahasia(req.get('X-Cron-Secret'), rahasiaCron)) {
+      return res.status(401).json({
+        sukses: false,
+        pesan: 'Token cron tidak valid',
+        error_kode: 'AUTH_REQUIRED',
+      });
+    }
+    return next();
+  }
   const skema = buatSkema(bisnis.konfigurasi);
   const r = express.Router();
   const h = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
@@ -159,6 +186,15 @@ function buatRouterBisnis({ bisnis, auth = {} } = {}) {
     const body = validasi(skema.hitungUlangSkor, req.body || {});
     const hasil = await bisnis.risiko.hitungUlang({ ids: body.batch_ids, hanyaBelumTersedia: body.hanya_belum_tersedia });
     return ok(res, `${hasil.sukses} skor berhasil dihitung, ${hasil.fallback} masih belum tersedia`, hasil);
+  }));
+
+  // ---- Pemicu cron eksternal (GitHub Actions / Render Cron) untuk pembaruan malam ----
+  r.post('/risiko/hitung-ulang-malam', wajibCron, h(async (_req, res) => {
+    const hasil = await bisnis.risiko.jalankanPembaruanMalam({ pemicu: 'cron_http' });
+    if (hasil.dilewati) {
+      return ok(res, 'Pembaruan risiko malam sedang berjalan, permintaan dilewati', hasil);
+    }
+    return ok(res, `Pembaruan risiko malam selesai: ${hasil.sukses} skor berhasil diperbarui, ${hasil.fallback} dipertahankan/fallback`, hasil);
   }));
 
   // Error handler khusus router ini, format docs/03 §1.2 C

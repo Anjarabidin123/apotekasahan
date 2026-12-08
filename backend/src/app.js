@@ -12,7 +12,7 @@ function headerPeran(req, _res, next) {
   next();
 }
 
-function buatApp({ bisnis, auth, asalCors = [], izinkanHeaderPeran = false, logger = console } = {}) {
+function buatApp({ bisnis, auth, cronSecret, asalCors = [], izinkanHeaderPeran = false, logger = console } = {}) {
   if (!bisnis) throw new Error('bisnis wajib diisi');
 
   const app = express();
@@ -32,7 +32,7 @@ function buatApp({ bisnis, auth, asalCors = [], izinkanHeaderPeran = false, logg
     pesan: 'Server berjalan normal',
     data: { status: 'ok', waktu: new Date().toISOString() },
   }));
-  api.use(buatRouterBisnis({ bisnis, auth }));
+  api.use(buatRouterBisnis({ bisnis, auth, cronSecret }));
 
   app.use('/api/v1', api);
 

@@ -44,6 +44,15 @@ const KONFIGURASI_DEFAULT = Object.freeze({
     hitungUlangSaatTanggalAcuanBerubah: false,
     hitungUlangSaatAturanReturBerubah: true,
     paralelMaks: 5,
+    jadwalMalam: Object.freeze({
+      // [A-31] Default false agar tes/dev tidak menembak otomatis; aktifkan via JADWAL_RISIKO_AKTIF=true.
+      aktif: false,
+      jam: '02:00',
+      zonaOffsetMenit: 420, // WIB (UTC+7)
+      // Khusus job malam: pertahankan skor valid lama bila layanan AI sedang down/timeout.
+      saatGagal: 'pertahankan',
+      hanyaBelumTersedia: false,
+    }),
   }),
 
   prediksi: Object.freeze({
