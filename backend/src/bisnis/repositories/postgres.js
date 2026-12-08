@@ -11,6 +11,8 @@
  *             const repo = buatRepoPostgres(new Pool({ connectionString: process.env.DATABASE_URL }));
  */
 
+const { spesifikasiId, idBerikutnyaDariMaks } = require('../domain/id');
+
 const KOLOM_BATCH_BOLEH_DIUBAH = new Set([
   'jumlah_saat_ini', 'nilai_total', 'batas_retur', 'status_retur',
   'skor_risiko', 'status_risiko', 'keterangan', 'prioritas_jual', 'prioritas_jual_pada',
@@ -87,7 +89,7 @@ function buatRepo(exec, pool) {
       }
       if (ids) {
         params.push(ids);
-        where.push(`b.id = ANY(${p(params.length)}::int[])`);
+        where.push(`b.id = ANY(${p(params.length)}::varchar[])`);
       }
       if (hanya_aktif) where.push(`b.jumlah_saat_ini > 0 AND b.status_retur NOT IN ('sudah_diretur','dibuang')`);
       return q(`${SELECT_BATCH} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY b.id`, params);
@@ -158,6 +160,27 @@ function buatRepo(exec, pool) {
          VALUES ($1, $2, $3, $4, $5)`,
         [rec.batch_id, rec.skor_risiko, rec.status, JSON.stringify(rec.input_features ?? null), JSON.stringify(rec.response_raw ?? null)]
       );
+    },
+    /**
+     * Hasilkan satu atau beberapa ID VARCHAR inkremen dari ID terakhir di DB.
+     * Wajib dipanggil di dalam `repo.transaksi(...)` bersama INSERT agar advisory lock
+     * bertahan hingga COMMIT dan mencegah race condition.
+     */
+    async buatDaftarIdBerikutnya(entitas, jumlah = 1) {
+      const spek = spesifikasiId(entitas);
+      idBerikutnyaDariMaks(entitas, 0, jumlah);
+      await q('SELECT pg_advisory_xact_lock(hashtext($1))', [`id_seq:${spek.tabel}`]);
+      const rows = await q(
+        `SELECT COALESCE(MAX(CAST(SUBSTRING(id FROM $1) AS INTEGER)), 0) AS maks
+           FROM ${spek.tabel}
+          WHERE id ~ $2`,
+        [spek.sqlTangkap, spek.sqlCocok]
+      );
+      return idBerikutnyaDariMaks(entitas, Number((rows[0] && rows[0].maks) || 0), jumlah);
+    },
+    async buatIdBerikutnya(entitas) {
+      const [id] = await repo.buatDaftarIdBerikutnya(entitas, 1);
+      return id;
     },
     async transaksi(fn) {
       if (!pool) return fn(repo); // sudah berada di dalam transaksi

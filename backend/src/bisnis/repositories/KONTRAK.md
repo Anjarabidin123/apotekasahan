@@ -23,7 +23,11 @@ Implementasi yang ada:
 | `catatPenyesuaian(log)` | baris `penyesuaian_stok` | baris + `id`, `created_at` |
 | `daftarPenyesuaian(batchId)` | | `[{ id, tanggal, jumlah_sebelum, jumlah_sesudah, selisih, alasan, petugas }]` |
 | `catatInferensi(rec)` | baris `riwayat_inferensi` | - |
+| `buatIdBerikutnya(entitas)` | `'batch' \| 'obat' \| 'distributor'` | 1 string ID VARCHAR berikutnya (`B00001`, `OBT001`, `D01`) berdasarkan ID terakhir di DB |
+| `buatDaftarIdBerikutnya(entitas, jumlah)` | entitas, `jumlah` (`1..10000`) | array `string[]` berisi `jumlah` ID berurutan berikutnya. **Wajib dipanggil di dalam `transaksi(fn)` bersama `INSERT`** agar `pg_advisory_xact_lock` bertahan hingga `COMMIT`. |
 | `transaksi(fn)` | `fn(repoTx)` async | hasil `fn`; rollback kalau `fn` melempar |
+
+**Format Primary Key VARCHAR**: `batch` (`B00001`, `^B\d{5,}$`), `obat` (`OBT001`, `^OBT\d{3,}$`), `distributor` (`D01`, `^D\d{2,}$`). Tabel log/pengaturan tetap memakai `SERIAL`.
 
 **Baris batch gabungan** = kolom tabel `batch` + `kode_obat, nama_obat, kategori, satuan, stok_minimum`
 (dari `obat`) + `kode_distributor, nama_distributor, telepon_distributor` (dari `distributor`)

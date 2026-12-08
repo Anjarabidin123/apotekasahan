@@ -13,15 +13,15 @@ const K = buatKonfigurasi();
 
 function buatRow(timpa = {}) {
   return {
-    id: 1,
-    obat_id: 1,
-    kode_obat: 'OBT-001',
+    id: 'B00001',
+    obat_id: 'OBT001',
+    kode_obat: 'OBT001',
     nama_obat: 'Amoxicillin 500mg',
     kategori: 'Antibiotik',
     satuan: 'strip',
     stok_minimum: 10,
-    distributor_id: 2,
-    kode_distributor: 'DST-002',
+    distributor_id: 'D02',
+    kode_distributor: 'D02',
     nama_distributor: 'PBF Dua',
     telepon_distributor: '0812',
     aturan_retur_bulan: 3,
@@ -98,12 +98,12 @@ test('tepi tanggal: selisihHari dan pengingat pada tanggal acuan 29 Februari 202
     tanggal_acuan: '2028-02-29',
   };
   const bHariH = inventori.perkayaBatch(
-    buatRow({ id: 10, tanggal_kedaluwarsa: '2028-05-31', batas_retur: '2028-02-29' }),
+    buatRow({ id: 'B00010', tanggal_kedaluwarsa: '2028-05-31', batas_retur: '2028-02-29' }),
     pengaturanKabisat,
     K
   );
   const bLewat = inventori.perkayaBatch(
-    buatRow({ id: 11, tanggal_kedaluwarsa: '2028-05-28', batas_retur: '2028-02-28' }),
+    buatRow({ id: 'B00011', tanggal_kedaluwarsa: '2028-05-28', batas_retur: '2028-02-28' }),
     pengaturanKabisat,
     K
   );
@@ -115,11 +115,11 @@ test('tepi tanggal: selisihHari dan pengingat pada tanggal acuan 29 Februari 202
 
   const hasil = pengingat.susunPengingat([bHariH, bLewat], pengaturanKabisat, K);
   assert.equal(hasil.daftar.mendesak_retur.length, 1);
-  assert.equal(hasil.daftar.mendesak_retur[0].batch_id, 10);
+  assert.equal(hasil.daftar.mendesak_retur[0].batch_id, 'B00010');
   assert.equal(hasil.daftar.mendesak_retur[0].urgensi, 'kritis');
   assert.match(hasil.daftar.mendesak_retur[0].pesan_peringatan, /Hari ini batas terakhir retur \(29 Feb 2028\)/);
   assert.equal(hasil.daftar.lewat_batas_retur.length, 1);
-  assert.equal(hasil.daftar.lewat_batas_retur[0].batch_id, 11);
+  assert.equal(hasil.daftar.lewat_batas_retur[0].batch_id, 'B00011');
 });
 
 // ---------------- Pergantian tahun (Desember <-> Januari) ----------------
@@ -146,14 +146,14 @@ test('tepi tanggal: pengingat dan ubah tanggal acuan melintasi pergantian tahun'
         batas_kedaluwarsa_warning_hari: '90',
         batas_retur_warning_hari: '30',
       },
-      distributor: [{ id: 1, kode: 'DST-001', nama: 'PBF Satu' }],
-      aturan_retur: [{ id: 1, distributor_id: 1, bulan_sebelum_kedaluwarsa: 1 }],
-      obat: [{ id: 1, kode_obat: 'OBT-001', nama_obat: 'Obat Tahun Baru', kategori: 'Umum', satuan: 'strip', stok_minimum: 5 }],
+      distributor: [{ id: 'D01', kode: 'D01', nama: 'PBF Satu' }],
+      aturan_retur: [{ id: 1, distributor_id: 'D01', bulan_sebelum_kedaluwarsa: 1 }],
+      obat: [{ id: 'OBT001', kode_obat: 'OBT001', nama_obat: 'Obat Tahun Baru', kategori: 'Umum', satuan: 'strip', stok_minimum: 5 }],
       batch: [
         {
-          id: 1,
-          obat_id: 1,
-          distributor_id: 1,
+          id: 'B00001',
+          obat_id: 'OBT001',
+          distributor_id: 'D01',
           nomor_batch: 'B-NY-1',
           tanggal_masuk: '2026-06-01',
           tanggal_kedaluwarsa: '2027-01-31',
@@ -166,9 +166,9 @@ test('tepi tanggal: pengingat dan ubah tanggal acuan melintasi pergantian tahun'
           status_risiko: null,
         },
         {
-          id: 2,
-          obat_id: 1,
-          distributor_id: 1,
+          id: 'B00002',
+          obat_id: 'OBT001',
+          distributor_id: 'D01',
           nomor_batch: 'B-NY-2',
           tanggal_masuk: '2026-06-01',
           tanggal_kedaluwarsa: '2027-02-04',
@@ -185,17 +185,17 @@ test('tepi tanggal: pengingat dan ubah tanggal acuan melintasi pergantian tahun'
   });
 
   const p2026 = await bisnis.laporan.daftarPengingat();
-  const item2 = p2026.daftar.mendesak_retur.find((i) => i.batch_id === 2);
+  const item2 = p2026.daftar.mendesak_retur.find((i) => i.batch_id === 'B00002');
   assert.ok(item2);
   assert.equal(item2.sisa_hari_retur, 15);
   assert.equal(item2.urgensi, 'kritis');
   assert.match(item2.pesan_peringatan, /15 hari lagi \(4 Jan 2027\)/);
 
-  // Pindah tanggal acuan ke 1 Januari 2027 -> batch 1 (batas 2026-12-31) harus menjadi lewat_batas
+  // Pindah tanggal acuan ke 1 Januari 2027 -> batch B00001 (batas 2026-12-31) harus menjadi lewat_batas
   const ubah = await bisnis.pengaturan.ubah({ tanggal_acuan: '2027-01-01' });
   assert.equal(ubah.batch_status_retur_berubah, 1);
-  assert.equal((await repo.ambilBatch(1)).status_retur, 'lewat_batas');
-  assert.equal((await repo.ambilBatch(2)).status_retur, 'bisa_diretur');
+  assert.equal((await repo.ambilBatch('B00001')).status_retur, 'lewat_batas');
+  assert.equal((await repo.ambilBatch('B00002')).status_retur, 'bisa_diretur');
 });
 
 // ---------------- Kedaluwarsa hari ini ----------------
@@ -204,17 +204,17 @@ test('tepi tanggal: kedaluwarsa hari ini (ED === tanggal_acuan) dianggap sudah k
   const pengaturan = { ...K.pengaturanAwal, tanggal_acuan: '2026-10-31' };
 
   const edHariIni = inventori.perkayaBatch(
-    buatRow({ id: 20, tanggal_kedaluwarsa: '2026-10-31', batas_retur: '2026-07-31', status_retur: 'lewat_batas' }),
+    buatRow({ id: 'B00020', tanggal_kedaluwarsa: '2026-10-31', batas_retur: '2026-07-31', status_retur: 'lewat_batas' }),
     pengaturan,
     K
   );
   const edBesok = inventori.perkayaBatch(
-    buatRow({ id: 21, tanggal_kedaluwarsa: '2026-11-01', batas_retur: '2026-08-01', status_retur: 'lewat_batas' }),
+    buatRow({ id: 'B00021', tanggal_kedaluwarsa: '2026-11-01', batas_retur: '2026-08-01', status_retur: 'lewat_batas' }),
     pengaturan,
     K
   );
   const edKemarin = inventori.perkayaBatch(
-    buatRow({ id: 22, tanggal_kedaluwarsa: '2026-10-30', batas_retur: '2026-07-30', status_retur: 'lewat_batas' }),
+    buatRow({ id: 'B00022', tanggal_kedaluwarsa: '2026-10-30', batas_retur: '2026-07-30', status_retur: 'lewat_batas' }),
     pengaturan,
     K
   );
@@ -227,14 +227,14 @@ test('tepi tanggal: kedaluwarsa hari ini (ED === tanggal_acuan) dianggap sudah k
   assert.equal(edKemarin.sudah_kedaluwarsa, true);
 
   const hasil = pengingat.susunPengingat([edHariIni, edBesok], pengaturan, K);
-  const lewatHariIni = hasil.daftar.lewat_batas_retur.find((i) => i.batch_id === 20);
-  const lewatBesok = hasil.daftar.lewat_batas_retur.find((i) => i.batch_id === 21);
+  const lewatHariIni = hasil.daftar.lewat_batas_retur.find((i) => i.batch_id === 'B00020');
+  const lewatBesok = hasil.daftar.lewat_batas_retur.find((i) => i.batch_id === 'B00021');
   assert.equal(lewatHariIni.urgensi, 'kritis');
   assert.equal(lewatHariIni.aksi_disarankan, 'catat_dibuang');
   assert.equal(lewatBesok.urgensi, 'waspada');
   assert.equal(lewatBesok.aksi_disarankan, 'prioritas_jual');
 
-  const dekatHariIni = hasil.daftar.mendekati_kedaluwarsa.find((i) => i.batch_id === 20);
+  const dekatHariIni = hasil.daftar.mendekati_kedaluwarsa.find((i) => i.batch_id === 'B00020');
   assert.equal(dekatHariIni.urgensi, 'kritis');
   assert.equal(dekatHariIni.sudah_kedaluwarsa, true);
   assert.match(dekatHariIni.pesan_peringatan, /Obat sudah kedaluwarsa \(31 Okt 2026\)/);
@@ -244,8 +244,8 @@ test('tepi tanggal: batch konsinyasi (aturan 0 bulan) kedaluwarsa hari ini tetap
   const pengaturan = { ...K.pengaturanAwal, tanggal_acuan: '2026-10-31' };
   const konsinyasi = inventori.perkayaBatch(
     buatRow({
-      id: 30,
-      distributor_id: 3,
+      id: 'B00030',
+      distributor_id: 'D03',
       aturan_retur_bulan: 0,
       tanggal_kedaluwarsa: '2026-10-31',
       batas_retur: null,
@@ -270,18 +270,18 @@ test('tepi tanggal: batchMasuk.siapkan menolak ED H-1 (TC-INP-007) dan memeriksa
   // H-1 terhadap tanggal acuan 2026-10-31 harus ditolak
   await assert.rejects(
     bisnis.batchMasuk.siapkan({
-      distributor_id: 2,
+      distributor_id: 'D02',
       tanggal_masuk: '2026-10-30',
-      items: [{ obat_id: 1, nomor_batch: 'ED-KEMARIN', tanggal_kedaluwarsa: '2026-10-30', jumlah: 10, harga_beli_satuan: 1000 }],
+      items: [{ obat_id: 'OBT001', nomor_batch: 'ED-KEMARIN', tanggal_kedaluwarsa: '2026-10-30', jumlah: 10, harga_beli_satuan: 1000 }],
     }),
     (e) => e.status === 400 && e.detail.some((d) => d.field === 'items[0].tanggal_kedaluwarsa')
   );
 
   // H+1 terhadap tanggal acuan diterima
   const besok = await bisnis.batchMasuk.siapkan({
-    distributor_id: 2,
+    distributor_id: 'D02',
     tanggal_masuk: '2026-10-31',
-    items: [{ obat_id: 1, nomor_batch: 'ED-BESOK', tanggal_kedaluwarsa: '2026-11-01', jumlah: 10, harga_beli_satuan: 1000 }],
+    items: [{ obat_id: 'OBT001', nomor_batch: 'ED-BESOK', tanggal_kedaluwarsa: '2026-11-01', jumlah: 10, harga_beli_satuan: 1000 }],
   });
   assert.equal(besok.baris[0].tanggal_kedaluwarsa, '2026-11-01');
   assert.equal(besok.baris[0].batas_retur, '2026-08-01');
@@ -290,9 +290,9 @@ test('tepi tanggal: batchMasuk.siapkan menolak ED H-1 (TC-INP-007) dan memeriksa
   // ED hari ini (2026-10-31): di domain inventori [A-19] sudah dianggap kedaluwarsa,
   // di batchMasuk.siapkan cek konsistensi apakah diterima atau ditolak
   const hariIni = await bisnis.batchMasuk.siapkan({
-    distributor_id: 2,
+    distributor_id: 'D02',
     tanggal_masuk: '2026-10-31',
-    items: [{ obat_id: 1, nomor_batch: 'ED-HARI-INI', tanggal_kedaluwarsa: '2026-10-31', jumlah: 10, harga_beli_satuan: 1000 }],
+    items: [{ obat_id: 'OBT001', nomor_batch: 'ED-HARI-INI', tanggal_kedaluwarsa: '2026-10-31', jumlah: 10, harga_beli_satuan: 1000 }],
   });
   assert.equal(hariIni.baris[0].tanggal_kedaluwarsa, '2026-10-31');
   assert.equal(hariIni.baris[0].batas_retur, '2026-07-31');

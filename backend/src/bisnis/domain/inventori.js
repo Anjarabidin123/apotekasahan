@@ -4,6 +4,7 @@ const tgl = require('../lib/tanggal');
 const uang = require('../lib/uang');
 const retur = require('./retur');
 const risiko = require('./risiko');
+const { bandingkanId } = require('./id');
 
 /**
  * SATU-SATUNYA tempat sebuah baris batch diubah jadi "batch siap tampil".
@@ -81,8 +82,8 @@ function saringBatch(batches, f = {}) {
         (b.obat.kode_obat || '').toLowerCase().includes(q)
     );
   }
-  if (f.distributor_id) hasil = hasil.filter((b) => Number(b.distributor.id) === Number(f.distributor_id));
-  if (f.obat_id) hasil = hasil.filter((b) => Number(b.obat.id) === Number(f.obat_id));
+  if (f.distributor_id) hasil = hasil.filter((b) => String(b.distributor.id) === String(f.distributor_id));
+  if (f.obat_id) hasil = hasil.filter((b) => String(b.obat.id) === String(f.obat_id));
   if (f.kategori) hasil = hasil.filter((b) => b.obat.kategori === f.kategori);
   if (f.status_risiko) hasil = hasil.filter((b) => b.status_risiko_tampil === f.status_risiko);
   if (f.status_retur) hasil = hasil.filter((b) => b.status_retur === f.status_retur);
@@ -94,7 +95,7 @@ function saringBatch(batches, f = {}) {
   return [...hasil].sort((a, b) => {
     const va = a[kolom];
     const vb = b[kolom];
-    if (va === vb) return a.id - b.id;
+    if (va === vb) return bandingkanId(a.id, b.id);
     if (va === null || va === undefined) return 1; // null selalu di akhir
     if (vb === null || vb === undefined) return -1;
     return (va < vb ? -1 : 1) * arah;

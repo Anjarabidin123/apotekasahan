@@ -5,6 +5,7 @@ const uang = require('../lib/uang');
 const { galat } = require('../lib/galat');
 const retur = require('../domain/retur');
 const { STATUS_RISIKO, KETERANGAN_BELUM } = require('../domain/risiko');
+const { validId } = require('../domain/id');
 
 /**
  * TITIK SAMBUNG dengan endpoint POST /faktur/simpan-batch milik Charlene. [A-21]
@@ -22,6 +23,12 @@ function buatLayananBatchMasuk(ctx) {
   function validasiItem(item, i, { tanggal_masuk, tanggal_acuan }) {
     const detail = [];
     const f = (nama) => `items[${i}].${nama}`;
+    if (item.id !== undefined && item.id !== null && !validId('batch', item.id)) {
+      detail.push({ field: f('id'), pesan: 'Format ID batch tidak valid (contoh: B00001); buat lewat repo.buatDaftarIdBerikutnya("batch", ...)' });
+    }
+    if (item.obat_id !== undefined && item.obat_id !== null && !validId('obat', item.obat_id)) {
+      detail.push({ field: f('obat_id'), pesan: 'Format ID obat tidak valid (contoh: OBT001)' });
+    }
     if (!item.nomor_batch || !String(item.nomor_batch).trim()) detail.push({ field: f('nomor_batch'), pesan: 'Kolom ini wajib diisi' });
     if (!tgl.valid(item.tanggal_kedaluwarsa)) {
       detail.push({ field: f('tanggal_kedaluwarsa'), pesan: 'Tanggal kedaluwarsa wajib diisi dengan format YYYY-MM-DD' });
@@ -43,6 +50,9 @@ function buatLayananBatchMasuk(ctx) {
 
   async function siapkan({ distributor_id, tanggal_masuk, items }) {
     const pengaturan = await ctx.pengaturan.ambil();
+    if (!validId('distributor', distributor_id)) {
+      throw galat.validasi('Validasi input gagal', [{ field: 'distributor_id', pesan: 'Format ID distributor tidak valid (contoh: D01)' }]);
+    }
     if (!Array.isArray(items) || items.length === 0) throw galat.validasi('Daftar item kosong', [{ field: 'items', pesan: 'Minimal satu item' }]);
     if (!tgl.valid(tanggal_masuk)) throw galat.validasi('Validasi input gagal', [{ field: 'tanggal_masuk', pesan: 'Format YYYY-MM-DD' }]);
     const detail = items.flatMap((it, i) => validasiItem(it, i, { tanggal_masuk, tanggal_acuan: pengaturan.tanggal_acuan }));
@@ -59,7 +69,7 @@ function buatLayananBatchMasuk(ctx) {
       );
       return {
         ...it,
-        distributor_id: Number(distributor_id),
+        distributor_id,
         tanggal_masuk: tgl.normalisasi(tanggal_masuk),
         tanggal_kedaluwarsa: tgl.normalisasi(it.tanggal_kedaluwarsa),
         jumlah_awal: jumlah,

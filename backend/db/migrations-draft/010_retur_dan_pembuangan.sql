@@ -10,8 +10,8 @@ CREATE INDEX idx_penyesuaian_jenis ON penyesuaian_stok(jenis);
 
 CREATE TABLE retur_batch (
     id SERIAL PRIMARY KEY,
-    batch_id INTEGER NOT NULL REFERENCES batch(id) ON DELETE RESTRICT,
-    distributor_id INTEGER NOT NULL REFERENCES distributor(id) ON DELETE RESTRICT, -- snapshot saat retur
+    batch_id VARCHAR(20) NOT NULL REFERENCES batch(id) ON DELETE RESTRICT,
+    distributor_id VARCHAR(20) NOT NULL REFERENCES distributor(id) ON DELETE RESTRICT, -- snapshot saat retur
     jumlah_diretur INTEGER NOT NULL CHECK (jumlah_diretur > 0),
     nilai_retur DECIMAL(15,2) NOT NULL CHECK (nilai_retur >= 0),                  -- snapshot jumlah x harga_beli_satuan
     catatan TEXT,
@@ -24,7 +24,7 @@ CREATE INDEX idx_retur_tanggal ON retur_batch(created_at);
 
 CREATE TABLE pembuangan_batch (
     id SERIAL PRIMARY KEY,
-    batch_id INTEGER NOT NULL REFERENCES batch(id) ON DELETE RESTRICT,
+    batch_id VARCHAR(20) NOT NULL REFERENCES batch(id) ON DELETE RESTRICT,
     jumlah_dibuang INTEGER NOT NULL CHECK (jumlah_dibuang > 0),
     nilai_dibuang DECIMAL(15,2) NOT NULL CHECK (nilai_dibuang >= 0),
     alasan TEXT NOT NULL,

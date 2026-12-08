@@ -1,6 +1,6 @@
 CREATE TABLE riwayat_inferensi (
     id SERIAL PRIMARY KEY,
-    batch_id INTEGER NOT NULL
+    batch_id VARCHAR(20) NOT NULL
         REFERENCES batch(id) ON DELETE CASCADE,
     skor_risiko DECIMAL(5,4),
     status VARCHAR(20) NOT NULL,

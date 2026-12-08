@@ -46,20 +46,20 @@ test('GET /pengaturan dan PUT validasi', async () => {
 
 test('PUT aturan retur: pilihan tidak valid 400, valid 200 dengan jumlah batch terdampak', async () => {
   const { app } = buatApp();
-  await request(app).put('/api/v1/pengaturan/aturan-retur/1').set('X-Peran', 'admin').send({ bulan_sebelum_kedaluwarsa: 2 }).expect(400);
-  const r = await request(app).put('/api/v1/pengaturan/aturan-retur/1').set('X-Peran', 'admin').send({ bulan_sebelum_kedaluwarsa: 3 }).expect(200);
+  await request(app).put('/api/v1/pengaturan/aturan-retur/D01').set('X-Peran', 'admin').send({ bulan_sebelum_kedaluwarsa: 2 }).expect(400);
+  const r = await request(app).put('/api/v1/pengaturan/aturan-retur/D01').set('X-Peran', 'admin').send({ bulan_sebelum_kedaluwarsa: 3 }).expect(200);
   assert.equal(r.body.data.total_batch_terdampak, 2);
   assert.match(r.body.pesan, /2 batch terkait/);
-  await request(app).put('/api/v1/pengaturan/aturan-retur/99').set('X-Peran', 'admin').send({ bulan_sebelum_kedaluwarsa: 3 }).expect(404);
+  await request(app).put('/api/v1/pengaturan/aturan-retur/D99').set('X-Peran', 'admin').send({ bulan_sebelum_kedaluwarsa: 3 }).expect(404);
 });
 
 test('POST /penyesuaian-stok: -5 => 422 ERR_INVALID_STOCK_VALUE, valid => 200', async () => {
   const { app } = buatApp();
-  const bad = await request(app).post('/api/v1/penyesuaian-stok').set('X-Peran', 'karyawan').send({ batch_id: 1, jumlah_sesudah: -5 }).expect(422);
+  const bad = await request(app).post('/api/v1/penyesuaian-stok').set('X-Peran', 'karyawan').send({ batch_id: 'B00001', jumlah_sesudah: -5 }).expect(422);
   assert.equal(bad.body.error_kode, 'ERR_INVALID_STOCK_VALUE');
   assert.equal(bad.body.pesan, 'Jumlah stok fisik sesudah penyesuaian tidak boleh kurang dari 0');
-  await request(app).post('/api/v1/penyesuaian-stok').set('X-Peran', 'karyawan').send({ batch_id: 1 }).expect(400);
-  const ok = await request(app).post('/api/v1/penyesuaian-stok').set('X-Peran', 'karyawan').send({ batch_id: 1, jumlah_sesudah: 15, alasan: 'Kemasan Bocor' }).expect(200);
+  await request(app).post('/api/v1/penyesuaian-stok').set('X-Peran', 'karyawan').send({ batch_id: 'B00001' }).expect(400);
+  const ok = await request(app).post('/api/v1/penyesuaian-stok').set('X-Peran', 'karyawan').send({ batch_id: 'B00001', jumlah_sesudah: 15, alasan: 'Kemasan Bocor' }).expect(200);
   assert.equal(ok.body.data.selisih, -5);
 });
 
@@ -82,9 +82,9 @@ test('GET /batches dengan filter, paginasi, dan agregasi; /batches/:id', async (
   assert.equal(r.body.meta.agregasi.total_nilai, 257507);
   assert.equal(r.body.data[0]._nilaiSen, undefined);
   await request(app).get('/api/v1/batches?status_risiko=parah').set('X-Peran', 'karyawan').expect(400);
-  const d = await request(app).get('/api/v1/batches/1').set('X-Peran', 'karyawan').expect(200);
+  const d = await request(app).get('/api/v1/batches/B00001').set('X-Peran', 'karyawan').expect(200);
   assert.equal(d.body.data.nomor_batch, 'A-MENDESAK');
-  await request(app).get('/api/v1/batches/999').set('X-Peran', 'karyawan').expect(404);
+  await request(app).get('/api/v1/batches/B99999').set('X-Peran', 'karyawan').expect(404);
 });
 
 test('GET /dashboard/ringkasan konsisten dengan /batches', async () => {

@@ -1,6 +1,6 @@
 CREATE TABLE aturan_retur (
     id SERIAL PRIMARY KEY,
-    distributor_id INTEGER NOT NULL UNIQUE
+    distributor_id VARCHAR(20) NOT NULL UNIQUE
         REFERENCES distributor(id) ON DELETE CASCADE,
     bulan_sebelum_kedaluwarsa INTEGER NOT NULL DEFAULT 6
         CHECK (bulan_sebelum_kedaluwarsa >= 0),
