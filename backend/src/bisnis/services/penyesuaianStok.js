@@ -70,9 +70,10 @@ function buatLayananPenyesuaian(ctx) {
           if (cocok.length > 1) throw galat.logika('ERR_PENCOCOKAN_AMBIGU', `Ada ${cocok.length} batch dengan nomor tersebut, isi nama_obat atau batch_id`);
           id = cocok[0].id;
         }
-        if (sudah.has(Number(id))) throw galat.logika('ERR_BARIS_GANDA', 'Batch yang sama muncul lebih dari sekali di file');
-        sudah.add(Number(id));
-        const h = await sesuaikan({ batch_id: Number(id), jumlah_sesudah: it.jumlah_sesudah, alasan: it.alasan ?? alasan }, pengguna, { hitungSkor: false });
+        const kunciId = String(id);
+        if (sudah.has(kunciId)) throw galat.logika('ERR_BARIS_GANDA', 'Batch yang sama muncul lebih dari sekali di file');
+        sudah.add(kunciId);
+        const h = await sesuaikan({ batch_id: kunciId, jumlah_sesudah: it.jumlah_sesudah, alasan: it.alasan ?? alasan }, pengguna, { hitungSkor: false });
         berhasil.push({ baris, batch_id: h.batch_id, jumlah_sebelum: h.jumlah_sebelum, jumlah_sesudah: h.jumlah_sesudah, selisih: h.selisih });
       } catch (e) {
         if (!e || e.name !== 'GalatBisnis') throw e;

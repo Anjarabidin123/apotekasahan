@@ -1,5 +1,5 @@
 CREATE TABLE obat (
-    id SERIAL PRIMARY KEY,
+    id VARCHAR(30) PRIMARY KEY,
     kode_obat VARCHAR(30) NOT NULL UNIQUE,
     nama_obat VARCHAR(200) NOT NULL,
     kategori VARCHAR(50),

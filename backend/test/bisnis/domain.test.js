@@ -85,7 +85,7 @@ test('respons prediksi: skor di luar 0..1 ditolak, kategori model dipakai bila v
 
 test('fitur model sesuai contoh kontrak §9.1', () => {
   const f = risiko.bangunFiturModel(
-    { id: 102, distributor_id: 3, jumlah_awal: 50, jumlah_saat_ini: 50, harga_beli_satuan: '42000.00', tanggal_kedaluwarsa: '2027-10-14', batas_retur: '2027-04-14' },
+    { id: 'B00102', distributor_id: 'D03', jumlah_awal: 50, jumlah_saat_ini: 50, harga_beli_satuan: '42000.00', tanggal_kedaluwarsa: '2027-10-14', batas_retur: '2027-04-14' },
     { tanggalAcuan: '2026-10-31', aturanReturBulan: 6 }
   );
   assert.deepEqual(Object.keys(f).sort(), [

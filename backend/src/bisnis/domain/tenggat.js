@@ -5,6 +5,7 @@ const uang = require('../lib/uang');
 const { galat } = require('../lib/galat');
 const { buatKonfigurasi } = require('../config/default');
 const retur = require('./retur');
+const { bandingkanId } = require('./id');
 
 const POLA_BULAN = /^(\d{4})-(\d{2})$/;
 
@@ -116,9 +117,8 @@ function buatItemDasar(b, kolomRetur, ed) {
 }
 
 function bandingkanItem(a, b) {
-  const ida = Number(a.batch_id ?? Number.MAX_SAFE_INTEGER);
-  const idb = Number(b.batch_id ?? Number.MAX_SAFE_INTEGER);
-  if (ida !== idb) return ida - idb;
+  const diff = bandingkanId(a.batch_id, b.batch_id);
+  if (diff !== 0) return diff;
   return String(a.nomor_batch || '').localeCompare(String(b.nomor_batch || ''));
 }
 

@@ -52,7 +52,7 @@ test('milestone bulan tak valid => 400; ics: header & isi RFC 5545', async () =>
 });
 
 test('ics: karakter khusus di-escape dan baris panjang dilipat', () => {
-  const teks = kalender.buatIcs([{ type: 'retur', batch_id: 1, date: '2026-11-05', title: 'Retur: A, B; C ' + 'x'.repeat(100), nomor_batch: 'N1', nama_distributor: 'PBF', stok: 3 }], { stempel: '2026-12-07T00:00:00.000Z' });
+  const teks = kalender.buatIcs([{ type: 'retur', batch_id: 'B00001', date: '2026-11-05', title: 'Retur: A, B; C ' + 'x'.repeat(100), nomor_batch: 'N1', nama_distributor: 'PBF', stok: 3 }], { stempel: '2026-12-07T00:00:00.000Z' });
   assert.match(teks, /DTSTAMP:20261207T000000Z/);
   assert.match(teks, /DTEND;VALUE=DATE:20261106/);
   assert.match(teks, /A\\, B\; C/);

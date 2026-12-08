@@ -1,10 +1,23 @@
 'use strict';
 
 const Joi = require('joi');
+const { SPEK_ID } = require('../domain/id');
 
 const tanggal = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).messages({
   'string.pattern.base': 'Format tanggal harus YYYY-MM-DD',
 });
+
+const skemaId = (entitas) => {
+  const spek = SPEK_ID[entitas];
+  return Joi.string().pattern(spek.regex).messages({
+    'string.base': `ID ${entitas} harus berupa string (contoh: ${spek.contoh})`,
+    'string.pattern.base': `Format ID ${entitas} tidak valid (contoh: ${spek.contoh})`,
+  });
+};
+
+const idBatch = skemaId('batch');
+const idObat = skemaId('obat');
+const idDistributor = skemaId('distributor');
 
 const pesanUmum = {
   'any.required': 'Kolom ini wajib diisi',
@@ -36,11 +49,11 @@ function buatSkema(konfigurasi) {
       keterangan: Joi.string().allow('', null).max(500),
     }).messages(pesanUmum),
 
-    paramDistributor: Joi.object({ distributor_id: Joi.number().integer().min(1).required() }),
-    paramId: Joi.object({ id: Joi.number().integer().min(1).required() }),
+    paramDistributor: Joi.object({ distributor_id: idDistributor.required() }),
+    paramId: Joi.object({ id: idBatch.required() }),
 
     penyesuaian: Joi.object({
-      batch_id: Joi.number().integer().min(1).required(),
+      batch_id: idBatch.required(),
       // Angka negatif diloloskan ke domain supaya kode error 422 ERR_INVALID_STOCK_VALUE
       // sesuai kontrak (bukan 400 validasi).
       jumlah_sesudah: Joi.number().integer().required(),
@@ -49,7 +62,7 @@ function buatSkema(konfigurasi) {
 
     retur: Joi.object({
       items: Joi.array().items(Joi.object({
-        batch_id: Joi.number().integer().min(1).required(),
+        batch_id: idBatch.required(),
         jumlah_retur: Joi.number().integer().allow(null),
         catatan: Joi.string().allow('', null).max(500),
       }).messages(pesanUmum)).min(1).max(200).required(),
@@ -68,7 +81,7 @@ function buatSkema(konfigurasi) {
 
     penyesuaianMassal: Joi.object({
       items: Joi.array().items(Joi.object({
-        batch_id: Joi.number().integer().min(1),
+        batch_id: idBatch,
         nomor_batch: Joi.string().max(50),
         nama_obat: Joi.string().max(200),
         jumlah_sesudah: Joi.number().integer().required(),
@@ -86,8 +99,8 @@ function buatSkema(konfigurasi) {
       page: Joi.number().integer().min(1).default(1),
       limit: Joi.number().integer().min(1).max(500).default(20),
       search: Joi.string().allow('').max(100),
-      distributor_id: Joi.number().integer().min(1),
-      obat_id: Joi.number().integer().min(1),
+      distributor_id: idDistributor,
+      obat_id: idObat,
       kategori: Joi.string().max(50),
       status_risiko: Joi.string().valid('rendah', 'sedang', 'tinggi', 'belum_tersedia'),
       status_retur: Joi.string().valid('bisa_diretur', 'lewat_batas', 'tidak_bisa_diretur', 'sudah_diretur', 'dibuang'),
@@ -99,7 +112,7 @@ function buatSkema(konfigurasi) {
     }),
 
     hitungUlangSkor: Joi.object({
-      batch_ids: Joi.array().items(Joi.number().integer().min(1)).max(5000),
+      batch_ids: Joi.array().items(idBatch).max(5000),
       hanya_belum_tersedia: Joi.boolean().default(true),
     }),
   };

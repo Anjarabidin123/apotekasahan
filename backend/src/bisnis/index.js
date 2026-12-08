@@ -57,6 +57,7 @@ function buatBisnis({ repo, prediksi, konfigurasi, logger = console, jalankanLat
 
 module.exports = {
   buatBisnis,
+  ...require('./domain/id'),
   ...require('./adapters/prediksi'),
   ...require('./repositories/inMemory'),
   ...require('./repositories/postgres'),

@@ -8,7 +8,7 @@ const retur = require('../../src/bisnis/domain/retur');
 const inventori = require('../../src/bisnis/domain/inventori');
 const pengingat = require('../../src/bisnis/domain/pengingat');
 const { buatKonfigurasi } = require('../../src/bisnis/config/default');
-const { buatBisnis, buatRepoMemori, buatKlienStub } = require('../../src/bisnis');
+const { buatBisnis, buatRepoMemori, buatKlienStub, formatId } = require('../../src/bisnis');
 
 const JUMLAH_BATCH = 1400;
 const BATAS_MS = 500;
@@ -32,28 +32,34 @@ function buatDatasetDummy(jumlah = JUMLAH_BATCH) {
   const kategoriList = ['Antibiotik', 'Analgesik', 'Vitamin', 'Antihipertensi', 'Antidiabetes'];
   const satuanList = ['strip', 'botol', 'box', 'tube'];
 
-  const distributor = aturanDist.map((_, idx) => ({
-    id: idx + 1,
-    kode: `DST-${String(idx + 1).padStart(3, '0')}`,
-    nama: `PBF Dummy ${idx + 1}`,
-    telepon: `08120000${String(idx + 1).padStart(2, '0')}`,
-  }));
+  const distributor = aturanDist.map((_, idx) => {
+    const id = formatId('distributor', idx + 1);
+    return {
+      id,
+      kode: id,
+      nama: `PBF Dummy ${idx + 1}`,
+      telepon: `08120000${String(idx + 1).padStart(2, '0')}`,
+    };
+  });
 
   const aturan_retur = [];
   aturanDist.forEach((bln, idx) => {
     if (bln !== null) {
-      aturan_retur.push({ id: idx + 1, distributor_id: idx + 1, bulan_sebelum_kedaluwarsa: bln });
+      aturan_retur.push({ id: idx + 1, distributor_id: distributor[idx].id, bulan_sebelum_kedaluwarsa: bln });
     }
   });
 
-  const obat = Array.from({ length: 100 }, (_, idx) => ({
-    id: idx + 1,
-    kode_obat: `OBT-${String(idx + 1).padStart(3, '0')}`,
-    nama_obat: `Obat Uji ${idx + 1} ${kategoriList[idx % kategoriList.length]}`,
-    kategori: kategoriList[idx % kategoriList.length],
-    satuan: satuanList[idx % satuanList.length],
-    stok_minimum: 5 + (idx % 5) * 5, // 5..25
-  }));
+  const obat = Array.from({ length: 100 }, (_, idx) => {
+    const id = formatId('obat', idx + 1);
+    return {
+      id,
+      kode_obat: id,
+      nama_obat: `Obat Uji ${idx + 1} ${kategoriList[idx % kategoriList.length]}`,
+      kategori: kategoriList[idx % kategoriList.length],
+      satuan: satuanList[idx % satuanList.length],
+      stok_minimum: 5 + (idx % 5) * 5, // 5..25
+    };
+  });
 
   const batch = [];
   const rowsGabungan = [];
@@ -111,7 +117,7 @@ function buatDatasetDummy(jumlah = JUMLAH_BATCH) {
     const hargaStr = `${1500 + (i % 95) * 500}.${String((i * 17) % 100).padStart(2, '0')}`;
 
     const itemBatch = {
-      id: i,
+      id: formatId('batch', i),
       obat_id: o.id,
       distributor_id: d.id,
       nomor_batch: `B-${String(i).padStart(4, '0')}`,
@@ -276,8 +282,8 @@ test(`performa layanan/services (1.400 batch dummy via repo memori): tiap fungsi
   assert.equal(rDash.hasil.total_nilai_persediaan, rTabel.hasil.agregasi.total_nilai);
   assert.equal(rDash.hasil.total_batch_aktif, rTabel.hasil.meta.total_data);
 
-  const rUbahAturan = await ukurAsync('services.pengaturan.ubahAturanRetur (dist 1)', () =>
-    bisnis.pengaturan.ubahAturanRetur(1, { bulan_sebelum_kedaluwarsa: 3, keterangan: 'Uji performa' })
+  const rUbahAturan = await ukurAsync('services.pengaturan.ubahAturanRetur (dist D01)', () =>
+    bisnis.pengaturan.ubahAturanRetur('D01', { bulan_sebelum_kedaluwarsa: 3, keterangan: 'Uji performa' })
   );
   catatan.push(rUbahAturan);
   assert.ok(rUbahAturan.hasil.total_batch_terdampak > 0);

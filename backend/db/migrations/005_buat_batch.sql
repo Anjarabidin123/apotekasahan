@@ -1,8 +1,8 @@
 CREATE TABLE batch (
-    id SERIAL PRIMARY KEY,
-    obat_id INTEGER NOT NULL
+    id VARCHAR(20) PRIMARY KEY,
+    obat_id VARCHAR(30) NOT NULL
         REFERENCES obat(id) ON DELETE RESTRICT,
-    distributor_id INTEGER NOT NULL
+    distributor_id VARCHAR(20) NOT NULL
         REFERENCES distributor(id) ON DELETE RESTRICT,
     nomor_batch VARCHAR(50) NOT NULL,
     tanggal_kedaluwarsa DATE NOT NULL,

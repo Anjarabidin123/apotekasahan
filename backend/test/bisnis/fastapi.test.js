@@ -12,7 +12,7 @@ const {
 const { KONFIGURASI_DEFAULT } = require('../../src/bisnis/config/default');
 
 const fitur = {
-  batch_id: 1,
+  batch_id: 'B00001',
   jumlah_awal: 100,
   harga_beli_satuan: 5000,
   sisa_hari_ke_kedaluwarsa: 200,
@@ -184,20 +184,20 @@ test('integrasi layanan risiko dengan klien HTTP format fastapi: simpan skor, au
   });
 
   const { bisnis, repo } = siapkan({ prediksi });
-  await bisnis.batchMasuk.setelahTersimpan([6]);
+  await bisnis.batchMasuk.setelahTersimpan(['B00006']);
 
   assert.equal(payloadTerkirim.qty_masuk, 50);
   assert.equal(payloadTerkirim.rata_rata_penjualan_harian, 0);
   assert.equal(payloadTerkirim.kategori, 'Antibiotik');
   assert.equal(payloadTerkirim.satuan, 'strip');
 
-  const b = await repo.ambilBatch(6);
+  const b = await repo.ambilBatch('B00006');
   assert.equal(b.skor_risiko, 0.45);
   assert.equal(b.status_risiko, 'sedang');
 
   const log = repo._db().riwayat_inferensi.at(-1);
   assert.equal(log.status, 'sukses');
-  assert.equal(log.input_features.batch_id, 6);
+  assert.equal(log.input_features.batch_id, 'B00006');
   assert.equal(log.response_raw.risk_level, 'WASPADA');
 
   // Uji fallback saat kategori obat kosong (fail-fast tanpa memanggil fetch)
@@ -210,9 +210,9 @@ test('integrasi layanan risiko dengan klien HTTP format fastapi: simpan skor, au
     },
   });
   const env2 = siapkan({ prediksi: prediksiTidakDipanggil });
-  env2.repo._db().obat.find((o) => o.id === 1).kategori = '';
+  env2.repo._db().obat.find((o) => o.id === 'OBT001').kategori = '';
   const hasilFallback = await env2.bisnis.risiko.hitungDanSimpan(
-    await env2.repo.ambilBatch(6),
+    await env2.repo.ambilBatch('B00006'),
     await env2.bisnis.pengaturan.ambil()
   );
   assert.equal(dipanggil, false);

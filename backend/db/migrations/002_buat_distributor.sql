@@ -1,5 +1,5 @@
 CREATE TABLE distributor (
-    id SERIAL PRIMARY KEY,
+    id VARCHAR(20) PRIMARY KEY,
     kode VARCHAR(20) NOT NULL UNIQUE,
     nama VARCHAR(150) NOT NULL,
     alamat TEXT,

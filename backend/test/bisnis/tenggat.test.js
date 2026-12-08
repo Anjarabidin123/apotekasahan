@@ -12,15 +12,15 @@ const K = buatKonfigurasi();
 
 function buatBatchMentah(timpa = {}) {
   return {
-    id: 1,
-    obat_id: 1,
-    kode_obat: 'OBT-001',
+    id: 'B00001',
+    obat_id: 'OBT001',
+    kode_obat: 'OBT001',
     nama_obat: 'Amoxicillin 500mg',
     kategori: 'Antibiotik',
     satuan: 'strip',
     stok_minimum: 10,
-    distributor_id: 2,
-    kode_distributor: 'DST-002',
+    distributor_id: 'D02',
+    kode_distributor: 'D02',
     nama_distributor: 'PBF Dua',
     telepon_distributor: '0812',
     aturan_retur_bulan: 3,
@@ -90,14 +90,14 @@ test('tenggat: memakai ulang hitungBatasRetur (penjepitan akhir bulan, kabisat, 
   const pengaturan = { ...K.pengaturanAwal, tanggal_acuan: '2027-01-15' };
   const batches = [
     // ED 2027-03-31 aturan 1 bln => dijepit ke 2027-02-28 (tanpa field batas_retur tersimpan)
-    buatBatchMentah({ id: 1, nomor_batch: 'JEPIT-NONKAB', tanggal_kedaluwarsa: '2027-03-31', aturan_retur_bulan: 1 }),
+    buatBatchMentah({ id: 'B00001', nomor_batch: 'JEPIT-NONKAB', tanggal_kedaluwarsa: '2027-03-31', aturan_retur_bulan: 1 }),
     // ED 2027-08-31 tanpa aturan (null) => default 6 bln [A-03] => dijepit ke 2027-02-28
-    buatBatchMentah({ id: 2, nomor_batch: 'DEFAULT-6BLN', tanggal_kedaluwarsa: '2027-08-31', aturan_retur_bulan: null }),
+    buatBatchMentah({ id: 'B00002', nomor_batch: 'DEFAULT-6BLN', tanggal_kedaluwarsa: '2027-08-31', aturan_retur_bulan: null }),
     // Konsinyasi aturan 0 bln => tidak boleh muncul batas_retur, hanya ED 2027-02-10
-    buatBatchMentah({ id: 3, nomor_batch: 'KONSINYASI', tanggal_kedaluwarsa: '2027-02-10', aturan_retur_bulan: 0 }),
+    buatBatchMentah({ id: 'B00003', nomor_batch: 'KONSINYASI', tanggal_kedaluwarsa: '2027-02-10', aturan_retur_bulan: 0 }),
     // Batch dengan batas_retur cache usang ('2026-01-01') tetap dihitung ulang dari ED + aturan 3 bln => 2027-02-20
     buatBatchMentah({
-      id: 4,
+      id: 'B00004',
       nomor_batch: 'CACHE-USANG',
       tanggal_kedaluwarsa: '2027-05-20',
       aturan_retur_bulan: 3,
@@ -120,7 +120,7 @@ test('tenggat: memakai ulang hitungBatasRetur (penjepitan akhir bulan, kabisat, 
   const tgl28 = hasil.per_tanggal[2];
   assert.deepEqual(
     tgl28.batas_retur.map((i) => i.batch_id),
-    [1, 2]
+    ['B00001', 'B00002']
   );
   assert.equal(tgl28.batas_retur[0].batas_retur, retur.hitungBatasRetur('2027-03-31', 1));
   assert.equal(tgl28.batas_retur[1].batas_retur, retur.hitungBatasRetur('2027-08-31', K.retur.bulanDefault));
@@ -130,18 +130,18 @@ test('tenggat: memakai ulang hitungBatasRetur (penjepitan akhir bulan, kabisat, 
   const tgl10 = hasil.per_tanggal[0];
   assert.equal(tgl10.jumlah_batas_retur, 0);
   assert.equal(tgl10.jumlah_kedaluwarsa, 1);
-  assert.equal(tgl10.kedaluwarsa[0].batch_id, 3);
+  assert.equal(tgl10.kedaluwarsa[0].batch_id, 'B00003');
   assert.equal(tgl10.kedaluwarsa[0].batas_retur, null);
   assert.equal(tgl10.kedaluwarsa[0].status_retur, 'tidak_bisa_diretur');
 
   // Batch dengan cache usang tetap memakai hasil hitungBatasRetur ('2027-02-20')
-  assert.equal(hasil.per_tanggal[1].batas_retur[0].batch_id, 4);
+  assert.equal(hasil.per_tanggal[1].batas_retur[0].batch_id, 'B00004');
   assert.equal(hasil.per_tanggal[1].batas_retur[0].batas_retur, '2027-02-20');
 });
 
 test('tenggat: tahun kabisat 2028-02 menangkap batas retur hasil penjepitan ke 29 Feb 2028', () => {
   const pengaturan = { ...K.pengaturanAwal, tanggal_acuan: '2028-02-01' };
-  const b = buatBatchMentah({ id: 10, tanggal_kedaluwarsa: '2028-05-31', aturan_retur_bulan: 3 });
+  const b = buatBatchMentah({ id: 'B00010', tanggal_kedaluwarsa: '2028-05-31', aturan_retur_bulan: 3 });
 
   const hasil = tenggat.daftarTenggatPerTanggal([b], { bulan: '2028-02' }, pengaturan, K);
   assert.equal(hasil.rentang.tanggal_akhir, '2028-02-29');
@@ -155,12 +155,12 @@ test('tenggat: tahun kabisat 2028-02 menangkap batas retur hasil penjepitan ke 2
 test('tenggat: beberapa jenis tenggat pada tanggal sama dan satu batch muncul di dua tanggal berbeda', () => {
   const pengaturan = { ...K.pengaturanAwal, tanggal_acuan: '2026-11-15' };
   const batches = [
-    // Batch 1: batas retur 2026-11-15 (hari H), ED 2027-02-15 -> keduanya masuk rentang 2026-11..2027-02
-    buatBatchMentah({ id: 1, nomor_batch: 'B-DUA', tanggal_kedaluwarsa: '2027-02-15', aturan_retur_bulan: 3 }),
-    // Batch 2: ED 2026-11-15 (hari H -> sudah_lewat true [A-19]), aturan 0
-    buatBatchMentah({ id: 2, nomor_batch: 'B-ED-H', tanggal_kedaluwarsa: '2026-11-15', aturan_retur_bulan: 0 }),
-    // Batch 3: batas retur 2026-11-14 (H-1 -> sudah_lewat true [A-05]), ED 2027-05-14 (di luar rentang)
-    buatBatchMentah({ id: 3, nomor_batch: 'B-LEWAT', tanggal_kedaluwarsa: '2027-05-14', aturan_retur_bulan: 6 }),
+    // Batch B00001: batas retur 2026-11-15 (hari H), ED 2027-02-15 -> keduanya masuk rentang 2026-11..2027-02
+    buatBatchMentah({ id: 'B00001', nomor_batch: 'B-DUA', tanggal_kedaluwarsa: '2027-02-15', aturan_retur_bulan: 3 }),
+    // Batch B00002: ED 2026-11-15 (hari H -> sudah_lewat true [A-19]), aturan 0
+    buatBatchMentah({ id: 'B00002', nomor_batch: 'B-ED-H', tanggal_kedaluwarsa: '2026-11-15', aturan_retur_bulan: 0 }),
+    // Batch B00003: batas retur 2026-11-14 (H-1 -> sudah_lewat true [A-05]), ED 2027-05-14 (di luar rentang)
+    buatBatchMentah({ id: 'B00003', nomor_batch: 'B-LEWAT', tanggal_kedaluwarsa: '2027-05-14', aturan_retur_bulan: 6 }),
   ];
 
   const hasil = tenggat.daftarTenggatPerTanggal(batches, { bulan_awal: '2026-11', bulan_akhir: '2027-02' }, pengaturan, K);
@@ -171,7 +171,7 @@ test('tenggat: beberapa jenis tenggat pada tanggal sama dan satu batch muncul di
 
   // 2026-11-14: batas retur lewat 1 hari
   const g14 = hasil.per_tanggal[0];
-  assert.equal(g14.batas_retur[0].batch_id, 3);
+  assert.equal(g14.batas_retur[0].batch_id, 'B00003');
   assert.equal(g14.batas_retur[0].sisa_hari, -1);
   assert.equal(g14.batas_retur[0].sudah_lewat, true);
   assert.equal(g14.batas_retur[0].status_retur, 'lewat_batas');
@@ -183,7 +183,7 @@ test('tenggat: beberapa jenis tenggat pada tanggal sama dan satu batch muncul di
   assert.equal(g15.jumlah_kedaluwarsa, 1);
   assert.deepEqual(
     g15.item.map((i) => `${i.jenis}:${i.batch_id}`),
-    ['batas_retur:1', 'kedaluwarsa:2']
+    ['batas_retur:B00001', 'kedaluwarsa:B00002']
   );
   assert.equal(g15.batas_retur[0].sisa_hari, 0);
   assert.equal(g15.batas_retur[0].sudah_lewat, false); // [A-05]
@@ -191,9 +191,9 @@ test('tenggat: beberapa jenis tenggat pada tanggal sama dan satu batch muncul di
   assert.equal(g15.kedaluwarsa[0].sisa_hari, 0);
   assert.equal(g15.kedaluwarsa[0].sudah_lewat, true); // [A-19]
 
-  // 2027-02-15: ED dari batch 1 juga muncul
+  // 2027-02-15: ED dari batch B00001 juga muncul
   const gFeb = hasil.per_tanggal[2];
-  assert.equal(gFeb.kedaluwarsa[0].batch_id, 1);
+  assert.equal(gFeb.kedaluwarsa[0].batch_id, 'B00001');
   assert.equal(gFeb.kedaluwarsa[0].jenis, 'kedaluwarsa');
 });
 
@@ -202,11 +202,11 @@ test('tenggat: beberapa jenis tenggat pada tanggal sama dan satu batch muncul di
 test('tenggat: filter hanya_aktif (default true) dan filter jenis', () => {
   const pengaturan = { ...K.pengaturanAwal, tanggal_acuan: '2026-10-31' };
   const rows = [
-    buatBatchMentah({ id: 1, tanggal_kedaluwarsa: '2027-02-15', aturan_retur_bulan: 3, jumlah_saat_ini: 10 }),
-    buatBatchMentah({ id: 2, tanggal_kedaluwarsa: '2026-11-20', aturan_retur_bulan: 0, jumlah_saat_ini: 5 }),
-    buatBatchMentah({ id: 3, tanggal_kedaluwarsa: '2026-11-25', aturan_retur_bulan: 0, jumlah_saat_ini: 0 }),
-    buatBatchMentah({ id: 4, tanggal_kedaluwarsa: '2026-11-26', aturan_retur_bulan: 0, jumlah_saat_ini: 5, status_retur: 'sudah_diretur' }),
-    buatBatchMentah({ id: 5, tanggal_kedaluwarsa: '2026-11-27', aturan_retur_bulan: 0, jumlah_saat_ini: 5, status_retur: 'dibuang' }),
+    buatBatchMentah({ id: 'B00001', tanggal_kedaluwarsa: '2027-02-15', aturan_retur_bulan: 3, jumlah_saat_ini: 10 }),
+    buatBatchMentah({ id: 'B00002', tanggal_kedaluwarsa: '2026-11-20', aturan_retur_bulan: 0, jumlah_saat_ini: 5 }),
+    buatBatchMentah({ id: 'B00003', tanggal_kedaluwarsa: '2026-11-25', aturan_retur_bulan: 0, jumlah_saat_ini: 0 }),
+    buatBatchMentah({ id: 'B00004', tanggal_kedaluwarsa: '2026-11-26', aturan_retur_bulan: 0, jumlah_saat_ini: 5, status_retur: 'sudah_diretur' }),
+    buatBatchMentah({ id: 'B00005', tanggal_kedaluwarsa: '2026-11-27', aturan_retur_bulan: 0, jumlah_saat_ini: 5, status_retur: 'dibuang' }),
   ];
 
   const defaultAktif = tenggat.daftarTenggatPerTanggal(rows, { bulan: '2026-11' }, pengaturan, K);
@@ -251,7 +251,7 @@ test('tenggat: dataset kosong, elemen null, dan tanggal_kedaluwarsa null aman ta
   assert.deepEqual(kosong.per_tanggal, []);
 
   const campuran = tenggat.daftarTenggatPerTanggal(
-    [null, undefined, buatBatchMentah({ id: 9, tanggal_kedaluwarsa: null })],
+    [null, undefined, buatBatchMentah({ id: 'B00009', tanggal_kedaluwarsa: null })],
     { bulan: '2026-11' },
     K.pengaturanAwal,
     K
@@ -266,7 +266,7 @@ test('tenggat: menerima objek hasil inventori.perkayaBatch dan menghitung nilai_
   const hasil = tenggat.daftarTenggatPerTanggal([diperkaya], { bulan: '2026-11' }, pengaturan, K);
   assert.equal(hasil.per_tanggal.length, 1);
   const item = hasil.per_tanggal[0].batas_retur[0];
-  assert.equal(item.batch_id, 1);
+  assert.equal(item.batch_id, 'B00001');
   assert.equal(item.nama_obat, 'Amoxicillin 500mg');
   assert.equal(item.distributor, 'PBF Dua');
   assert.equal(item.nilai_stok, 30002); // 20 x 1500.10
@@ -278,9 +278,9 @@ test('layanan bisnis.laporan.daftarTenggat: memakai data fixture dan mengikuti p
   const { bisnis } = siapkan();
 
   // Pada fixture (acuan 2026-10-31), bulan 2026-11 memiliki:
-  // - Batch 1: batas retur 2026-11-15 (aktif)
-  // - Batch 3: konsinyasi ED 2026-11-20 (aktif)
-  // - Batch 5: sudah_diretur (tidak boleh muncul)
+  // - Batch B00001: batas retur 2026-11-15 (aktif)
+  // - Batch B00003: konsinyasi ED 2026-11-20 (aktif)
+  // - Batch B00005: sudah_diretur (tidak boleh muncul)
   const nov = await bisnis.laporan.daftarTenggat({ bulan: '2026-11' });
   assert.equal(nov.tanggal_acuan, '2026-10-31');
   assert.equal(nov.ringkasan.total_tanggal, 2);
@@ -289,21 +289,21 @@ test('layanan bisnis.laporan.daftarTenggat: memakai data fixture dan mengikuti p
   assert.deepEqual(
     nov.per_tanggal.map((g) => ({ tanggal: g.tanggal, item: g.item.map((i) => `${i.jenis}:${i.batch_id}`) })),
     [
-      { tanggal: '2026-11-15', item: ['batas_retur:1'] },
-      { tanggal: '2026-11-20', item: ['kedaluwarsa:3'] },
+      { tanggal: '2026-11-15', item: ['batas_retur:B00001'] },
+      { tanggal: '2026-11-20', item: ['kedaluwarsa:B00003'] },
     ]
   );
 
   // Rentang multi-bulan lintas tahun 2026-11 s.d. 2027-04 juga menangkap:
-  // - 2027-02-15 (ED batch 1), 2027-02-20 (ED batch 2), 2027-04-01 (batas retur batch 6 default 6 bln)
+  // - 2027-02-15 (ED batch B00001), 2027-02-20 (ED batch B00002), 2027-04-01 (batas retur batch B00006 default 6 bln)
   const lintas = await bisnis.laporan.daftarTenggat({ bulan_awal: '2026-11', bulan_akhir: '2027-04' });
   assert.deepEqual(
     lintas.per_tanggal.map((g) => g.tanggal),
     ['2026-11-15', '2026-11-20', '2027-02-15', '2027-02-20', '2027-04-01']
   );
 
-  // Ubah aturan retur D1 dari 6 -> 3 bln: batch 2 (ED 2027-02-20) batas returnya pindah ke 2026-11-20!
-  await bisnis.pengaturan.ubahAturanRetur(1, { bulan_sebelum_kedaluwarsa: 3 });
+  // Ubah aturan retur D01 dari 6 -> 3 bln: batch B00002 (ED 2027-02-20) batas returnya pindah ke 2026-11-20!
+  await bisnis.pengaturan.ubahAturanRetur('D01', { bulan_sebelum_kedaluwarsa: 3 });
   const novSetelahAturan = await bisnis.laporan.daftarTenggat({ bulan: '2026-11' });
   const g20 = novSetelahAturan.per_tanggal.find((g) => g.tanggal === '2026-11-20');
   assert.ok(g20);
@@ -311,7 +311,7 @@ test('layanan bisnis.laporan.daftarTenggat: memakai data fixture dan mengikuti p
   assert.equal(g20.jumlah_kedaluwarsa, 1);
   assert.deepEqual(
     g20.item.map((i) => `${i.jenis}:${i.batch_id}`),
-    ['batas_retur:2', 'kedaluwarsa:3']
+    ['batas_retur:B00002', 'kedaluwarsa:B00003']
   );
 
   // Ubah tanggal acuan ke 2026-11-20 => batas retur batch 1 (15 Nov) sudah lewat, batch 2 (20 Nov) hari H belum lewat, ED batch 3 (20 Nov) sudah lewat

@@ -1,6 +1,6 @@
 CREATE TABLE penyesuaian_stok (
     id SERIAL PRIMARY KEY,
-    batch_id INTEGER NOT NULL
+    batch_id VARCHAR(20) NOT NULL
         REFERENCES batch(id) ON DELETE CASCADE,
     jumlah_sebelum INTEGER NOT NULL,
     jumlah_sesudah INTEGER NOT NULL CHECK (jumlah_sesudah >= 0),
