@@ -10,6 +10,9 @@ const retur = require('../domain/retur');
  */
 function buatLayananRisiko(ctx) {
   const { repo, prediksi, konfigurasi, logger } = ctx;
+  let pembaruanMalamAktif = false;
+  let mulaiAktifPada = null;
+  let pembaruanMalamTerakhir = null;
 
   async function catatInferensi(rec) {
     try {
@@ -23,11 +26,12 @@ function buatLayananRisiko(ctx) {
    * Hitung skor satu batch (baris gabungan dari repo) dan simpan hasilnya.
    * Mengembalikan { skor_risiko, status_risiko, keterangan, sumber }.
    */
-  async function hitungDanSimpan(batch, pengaturan) {
+  async function hitungDanSimpan(batch, pengaturan, { saatGagal } = {}) {
     const fitur = risiko.bangunFiturModel(batch, {
       tanggalAcuan: pengaturan.tanggal_acuan,
       aturanReturBulan: retur.bulanAturan(batch.aturan_retur_bulan, konfigurasi),
     });
+    const kebijakanGagal = saatGagal || konfigurasi.risiko.saatGagal;
 
     let hasil;
     try {
@@ -39,7 +43,7 @@ function buatLayananRisiko(ctx) {
       const status = e && e.jenis === 'timeout' ? 'timeout' : 'gagal';
       logger.warn(`[risiko] prediksi batch ${batch.id} ${status}: ${e && e.message}`);
       await catatInferensi({ batch_id: batch.id, skor_risiko: null, status, input_features: fitur, response_raw: (e && e.respons) || { error: e && e.message } });
-      if (konfigurasi.risiko.saatGagal === 'pertahankan' && batch.skor_risiko !== null && batch.skor_risiko !== undefined) {
+      if (kebijakanGagal === 'pertahankan' && batch.skor_risiko !== null && batch.skor_risiko !== undefined) {
         return { skor_risiko: Number(batch.skor_risiko), status_risiko: batch.status_risiko, keterangan: batch.keterangan ?? null, sumber: 'skor_lama' };
       }
       hasil = { skor_risiko: null, status_risiko: risiko.STATUS_RISIKO.BELUM, keterangan: risiko.KETERANGAN_BELUM, sumber: 'fallback' };
@@ -58,7 +62,7 @@ function buatLayananRisiko(ctx) {
   }
 
   /** Hitung ulang skor beberapa batch dengan batas paralel. */
-  async function hitungUlang({ ids, hanyaBelumTersedia = false } = {}) {
+  async function hitungUlang({ ids, hanyaBelumTersedia = false, saatGagal } = {}) {
     const pengaturan = await ctx.pengaturan.ambil();
     let batches = await repo.daftarBatch({ ids, hanya_aktif: true });
     if (hanyaBelumTersedia) {
@@ -69,7 +73,7 @@ function buatLayananRisiko(ctx) {
     const pekerja = Array.from({ length: Math.min(konfigurasi.risiko.paralelMaks, antre.length) }, async () => {
       while (antre.length) {
         const b = antre.shift();
-        const h = await hitungDanSimpan(b, pengaturan);
+        const h = await hitungDanSimpan(b, pengaturan, { saatGagal });
         ringkas.diproses += 1;
         if (h.sumber === 'fallback' || h.sumber === 'skor_lama') ringkas.fallback += 1;
         else ringkas.sukses += 1;
@@ -79,7 +83,52 @@ function buatLayananRisiko(ctx) {
     return ringkas;
   }
 
-  return { hitungDanSimpan, hitungUlang };
+  /**
+   * Job pembaruan prediksi risiko malam (terjadwal / cron HTTP / CLI).
+   * Single-flight: jika eksekusi lain masih berlangsung, permintaan baru dilewati.
+   * Default memakai kebijakan `pertahankan` agar gangguan AI malam hari tidak menghapus skor valid lama.
+   */
+  async function jalankanPembaruanMalam({ pemicu = 'jadwal_malam', hanyaBelumTersedia, saatGagal } = {}) {
+    if (pembaruanMalamAktif) {
+      logger.warn(`[risiko:malam] pemicu ${pemicu} dilewati karena pembaruan sebelumnya masih berjalan sejak ${mulaiAktifPada}`);
+      return { dilewati: true, alasan: 'sedang_berjalan', pemicu, mulai_pada: mulaiAktifPada };
+    }
+    const cfg = konfigurasi.risiko.jadwalMalam || {};
+    const mulaiMs = Date.now();
+    mulaiAktifPada = new Date(mulaiMs).toISOString();
+    pembaruanMalamAktif = true;
+    try {
+      const ringkas = await hitungUlang({
+        hanyaBelumTersedia: hanyaBelumTersedia !== undefined ? hanyaBelumTersedia : Boolean(cfg.hanyaBelumTersedia),
+        saatGagal: saatGagal || cfg.saatGagal || 'pertahankan',
+      });
+      const selesaiMs = Date.now();
+      const laporan = {
+        dilewati: false,
+        pemicu,
+        mulai_pada: mulaiAktifPada,
+        selesai_pada: new Date(selesaiMs).toISOString(),
+        durasi_ms: selesaiMs - mulaiMs,
+        ...ringkas,
+      };
+      pembaruanMalamTerakhir = laporan;
+      logger.info(`[risiko:malam] selesai (${pemicu}): ${laporan.sukses}/${laporan.diproses} sukses, ${laporan.fallback} fallback (${laporan.durasi_ms} ms)`);
+      return laporan;
+    } finally {
+      pembaruanMalamAktif = false;
+      mulaiAktifPada = null;
+    }
+  }
+
+  function statusPembaruanMalam() {
+    return {
+      sedang_berjalan: pembaruanMalamAktif,
+      mulai_pada: mulaiAktifPada,
+      terakhir: pembaruanMalamTerakhir,
+    };
+  }
+
+  return { hitungDanSimpan, hitungUlang, jalankanPembaruanMalam, statusPembaruanMalam };
 }
 
 module.exports = { buatLayananRisiko };
