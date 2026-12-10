@@ -1,5 +1,5 @@
 // Layer layanan API SIMAAF
-// Mendukung mode mock lokal (default pengembangan) dan live backend Express.js
+// Mendukung mode mock lokal (VITE_USE_MOCK=true) dan live backend Express + Supabase (VITE_USE_MOCK=false)
 
 import {
   DISTRIBUTORS,
@@ -9,6 +9,9 @@ import {
   INITIAL_STOCK_LOGS,
   SAMPLE_FAKTUR_EXTRACTION
 } from './mockData';
+import { buatLiveApi } from './liveApi';
+
+export const USE_MOCK = String(import.meta.env.VITE_USE_MOCK ?? 'true').toLowerCase() === 'true';
 
 // Helper storage lokal agar interaksi (tambah batch, ubah stok, ubah aturan) tetap tersimpan saat refresh
 const STORAGE_KEYS = {
@@ -143,7 +146,7 @@ export function normalizeBatchForDate(batch, refDate) {
   };
 }
 
-export const api = {
+const mockApi = {
   // Autentikasi
   async login(email, password) {
     await new Promise((r) => setTimeout(r, 400)); // simulasi delay jaringan
@@ -1030,3 +1033,7 @@ export const api = {
     return { sukses: true };
   },
 };
+
+const liveApi = buatLiveApi({ DEFAULT_PROFILE, DEFAULT_KATEGORI, DEFAULT_SOP_STEPS });
+
+export const api = USE_MOCK ? mockApi : liveApi;

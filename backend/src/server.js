@@ -9,7 +9,7 @@ const env = process.env;
 function buatRepo() {
   if (env.DATABASE_URL) {
     const pool = buatPool(env.DATABASE_URL);
-    return { repo: buatRepoPostgres(pool), pool, sumber: 'postgres' };
+    return { repo: buatRepoPostgres(pool), pool, sumber: 'supabase/postgres' };
   }
   if (env.NODE_ENV === 'production') throw new Error('DATABASE_URL wajib diisi di production');
   const { dataAwal } = require('../test-support/fixture');
@@ -24,6 +24,15 @@ function bacaOpsiJadwal(sumberEnv) {
   return { aktif, ...(jam ? { jam } : {}), ...(Number.isFinite(zonaOffsetMenit) ? { zonaOffsetMenit } : {}) };
 }
 
+function bacaJwtSecret(sumberEnv) {
+  const secret = String(sumberEnv.JWT_SECRET || '').trim();
+  if (secret) return secret;
+  if (sumberEnv.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET wajib diisi di production');
+  }
+  return 'simaaf-dev-fallback-secret-jangan-dipakai-di-production';
+}
+
 const { repo, pool, sumber } = buatRepo();
 const jadwalMalam = bacaOpsiJadwal(env);
 const bisnis = buatBisnis({
@@ -34,6 +43,9 @@ const bisnis = buatBisnis({
 
 const app = buatApp({
   bisnis,
+  repo,
+  jwtSecret: bacaJwtSecret(env),
+  jwtExpiresIn: env.JWT_EXPIRES_IN || '12h',
   cronSecret: env.CRON_SECRET,
   asalCors: (env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean),
   izinkanHeaderPeran: env.IZINKAN_HEADER_PERAN === 'true',

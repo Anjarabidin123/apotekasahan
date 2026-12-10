@@ -1,0 +1,518 @@
+// Implementasi layanan API live (Frontend React -> Backend Express -> Supabase PostgreSQL)
+
+import {
+  apiRequest,
+  setAuthSession,
+  clearAuthSession,
+  getStoredUser,
+  getAuthToken,
+} from './httpClient';
+import { SAMPLE_FAKTUR_EXTRACTION, INITIAL_SETTINGS } from './mockData';
+
+function formatTanggalLog(val) {
+  if (!val) return '-';
+  const s = String(val);
+  if (s.includes('T')) return s.replace('T', ' ').slice(0, 16);
+  return s.slice(0, 16);
+}
+
+function mapBatchFromApi(b) {
+  if (!b) return null;
+  const qty = Number(b.jumlah_saat_ini ?? 0);
+  const harga = Number(b.harga_beli_satuan ?? 0);
+  const nilai = b.nilai_total !== undefined && b.nilai_total !== null ? Number(b.nilai_total) : qty * harga;
+  return {
+    id: b.id,
+    obat_id: b.obat?.id ?? b.obat_id,
+    kode_obat: b.obat?.kode_obat ?? b.kode_obat ?? null,
+    nama_obat: b.obat?.nama_obat ?? b.nama_obat ?? '-',
+    kategori: b.obat?.kategori ?? b.kategori ?? null,
+    satuan: b.obat?.satuan ?? b.satuan ?? 'unit',
+    stok_minimum: Number(b.obat?.stok_minimum ?? b.stok_minimum ?? 10),
+    distributor_id: b.distributor?.id ?? b.distributor_id,
+    nama_distributor: b.distributor?.nama ?? b.nama_distributor ?? '-',
+    telepon_distributor: b.distributor?.telepon ?? null,
+    aturan_retur_bulan: b.distributor?.aturan_retur_bulan ?? null,
+    nomor_batch: b.nomor_batch ?? '',
+    tanggal_masuk: b.tanggal_masuk || null,
+    tanggal_kedaluwarsa: b.tanggal_kedaluwarsa || null,
+    batas_retur: b.batas_retur || null,
+    jumlah_awal: Number(b.jumlah_awal ?? 0),
+    jumlah_saat_ini: qty,
+    harga_beli_satuan: harga,
+    nilai_total: nilai,
+    skor_risiko: b.skor_risiko === null || b.skor_risiko === undefined ? null : Number(b.skor_risiko),
+    status_risiko: b.status_risiko_tampil || b.status_risiko || 'belum_tersedia',
+    status_risiko_asli: b.status_risiko || 'belum_tersedia',
+    status_retur: b.status_retur,
+    sisa_hari_retur: b.sisa_hari_retur ?? null,
+    sisa_hari_exp: b.sisa_hari_exp ?? null,
+    sudah_kedaluwarsa: Boolean(b.sudah_kedaluwarsa),
+    prioritas_jual: Boolean(b.prioritas_jual),
+    keterangan: b.keterangan ?? '',
+  };
+}
+
+function mapPengingatItem(i) {
+  const qty = Number(i.sisa_stok ?? 0);
+  const nilai = Number(i.nilai_stok ?? 0);
+  return {
+    id: i.batch_id,
+    batch_id: i.batch_id,
+    obat_id: i.obat_id,
+    nama_obat: i.nama_obat || '-',
+    nomor_batch: i.nomor_batch ?? '',
+    distributor_id: i.distributor_id,
+    nama_distributor: i.distributor || '-',
+    telepon_distributor: i.telepon_distributor || null,
+    jumlah_saat_ini: qty,
+    satuan: i.satuan || 'unit',
+    stok_minimum: Number(i.stok_minimum ?? 10),
+    harga_beli_satuan: qty > 0 ? Math.round(nilai / qty) : 0,
+    nilai_total: nilai,
+    tanggal_kedaluwarsa: i.tanggal_kedaluwarsa || null,
+    batas_retur: i.batas_retur || null,
+    sisa_hari_retur: i.sisa_hari_retur ?? null,
+    sisa_hari_exp: i.sisa_hari_exp ?? null,
+    sudah_kedaluwarsa: Boolean(i.sudah_kedaluwarsa),
+    status_retur: i.status_retur,
+    skor_risiko: i.skor_risiko === null || i.skor_risiko === undefined ? null : Number(i.skor_risiko),
+    status_risiko: i.status_risiko_tampil || i.status_risiko || 'belum_tersedia',
+    urgensi: i.urgensi || 'normal',
+    aksi_disarankan: i.aksi_disarankan || null,
+    pesan_peringatan: i.pesan_peringatan || null,
+  };
+}
+
+export function buatLiveApi({ DEFAULT_PROFILE, DEFAULT_KATEGORI, DEFAULT_SOP_STEPS }) {
+  return {
+    // ---- Autentikasi ----
+    async login(email, password) {
+      const res = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: { email, password },
+        skipAuth: true,
+      });
+      const { token, user } = res.data;
+      setAuthSession(token, user);
+      return { sukses: true, data: user };
+    },
+
+    getCurrentUser() {
+      if (!getAuthToken()) return null;
+      return getStoredUser();
+    },
+
+    async verifySession() {
+      if (!getAuthToken()) return null;
+      try {
+        const res = await apiRequest('/auth/me');
+        if (res?.data) {
+          setAuthSession(getAuthToken(), res.data);
+          return res.data;
+        }
+        return null;
+      } catch {
+        clearAuthSession();
+        return null;
+      }
+    },
+
+    logout() {
+      clearAuthSession();
+    },
+
+    // ---- Master data obat & distributor ----
+    async getObatList() {
+      const res = await apiRequest('/obat');
+      return (res.data || []).map((o) => ({
+        id: o.id,
+        kode_obat: o.kode_obat,
+        nama_obat: o.nama_obat,
+        kategori: o.kategori,
+        satuan: o.satuan,
+        harga_beli_ref: Number(o.harga_beli_ref ?? 0),
+        perlu_resep: Boolean(o.perlu_resep),
+        stok_minimum: Number(o.stok_minimum ?? 10),
+        distributor_id: o.distributor_id,
+        nama_distributor: o.nama_distributor,
+      }));
+    },
+
+    async getDistributors() {
+      const res = await apiRequest('/distributor');
+      return (res.data || []).map((d) => ({
+        id: d.id,
+        kode: d.kode || d.id,
+        nama: d.nama,
+        aturan_retur_bulan: Number(d.aturan_retur_bulan ?? 0),
+        diskon_umum_persen: Number(d.diskon_umum_persen ?? 0),
+        alamat: d.alamat || '',
+        telepon: d.telepon || '',
+        email: d.email || '',
+        kontak: d.kontak_person || 'Tim Retur PBF',
+        keterangan: d.keterangan || '',
+      }));
+    },
+
+    async addDistributor(newPbf) {
+      await apiRequest('/distributor', {
+        method: 'POST',
+        body: {
+          nama: newPbf.nama,
+          aturan_retur_bulan: Number(newPbf.aturan_retur_bulan ?? 0),
+          diskon_umum_persen: Number(newPbf.diskon_umum_persen ?? 0),
+          alamat: newPbf.alamat || '',
+          telepon: newPbf.telepon || '',
+          email: newPbf.email || '',
+          kontak_person: newPbf.kontak || newPbf.kontak_person || '',
+          keterangan_retur: newPbf.keterangan || '',
+        },
+      });
+      const updated = await this.getDistributors();
+      return { sukses: true, data: updated };
+    },
+
+    async deleteDistributor(id) {
+      await apiRequest(`/distributor/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const updated = await this.getDistributors();
+      return { sukses: true, data: updated };
+    },
+
+    // ---- Inventori batch ----
+    async getBatches(filters = {}) {
+      const query = {
+        limit: 500,
+        page: 1,
+        hanya_aktif: filters.hanya_aktif === false ? 'false' : 'true',
+      };
+      if (filters.search) query.search = filters.search;
+      if (filters.distributor_id) query.distributor_id = filters.distributor_id;
+      if (filters.status_risiko && filters.status_risiko !== 'semua') query.status_risiko = filters.status_risiko;
+      if (filters.status_retur && filters.status_retur !== 'semua') query.status_retur = filters.status_retur;
+
+      const res = await apiRequest('/batches', { query });
+      return {
+        sukses: true,
+        data: (res.data || []).map(mapBatchFromApi),
+        tanggal_acuan: res.meta?.tanggal_acuan || INITIAL_SETTINGS.tanggal_acuan,
+        meta: res.meta,
+      };
+    },
+
+    async simpanBatchList(newItems) {
+      const payload = {
+        items: (newItems || []).map((item) => ({
+          obat_id: item.obat_id,
+          distributor_id: item.distributor_id,
+          nomor_batch: item.nomor_batch,
+          tanggal_masuk: item.tanggal_masuk,
+          tanggal_kedaluwarsa: item.tanggal_kedaluwarsa,
+          jumlah: Number(item.jumlah),
+          harga_beli_satuan: Number(item.harga_beli_satuan),
+          keterangan: item.keterangan || 'Input via formulir faktur',
+        })),
+      };
+      const res = await apiRequest('/batches', { method: 'POST', body: payload });
+      return {
+        sukses: true,
+        data: (res.data || []).map(mapBatchFromApi),
+        pesan: res.pesan,
+      };
+    },
+
+    // Ekstraksi faktur foto tetap memakai parser frontend / sampel simulasi
+    async ekstrakFakturFoto() {
+      await new Promise((r) => setTimeout(r, 900));
+      return {
+        sukses: true,
+        data: SAMPLE_FAKTUR_EXTRACTION,
+        pesan: 'Foto faktur berhasil dipindai dan diproses.',
+      };
+    },
+
+    // ---- Pengingat & notifikasi ----
+    async getPengingat() {
+      const res = await apiRequest('/pengingat', { query: { tipe: 'semua' } });
+      const d = res.data || {};
+      const daftar = d.daftar || {};
+      const r = d.ringkasan || {};
+      return {
+        sukses: true,
+        tanggal_acuan: d.tanggal_acuan_sistem || INITIAL_SETTINGS.tanggal_acuan,
+        ringkasan: {
+          total_bisa_diretur: Number(r.bisa_diretur ?? 0),
+          total_mendesak_retur: Number(r.mendesak_retur ?? 0),
+          total_lewat_batas: Number(r.lewat_batas_retur ?? 0),
+          total_mendekati_kedaluwarsa: Number(r.mendekati_kedaluwarsa ?? 0),
+          total_stok_menipis: Number(r.stok_menipis ?? 0),
+        },
+        data: {
+          bisaDiretur: (daftar.bisa_diretur || []).map(mapPengingatItem),
+          mendesakRetur: (daftar.mendesak_retur || []).map(mapPengingatItem),
+          lewatBatasRetur: (daftar.lewat_batas_retur || []).map(mapPengingatItem),
+          mendekatiKedaluwarsa: (daftar.mendekati_kedaluwarsa || []).map(mapPengingatItem),
+          stokMenipis: (daftar.stok_menipis || []).map(mapPengingatItem),
+        },
+      };
+    },
+
+    async getHeaderNotifications() {
+      const res = await apiRequest('/pengingat/notifikasi');
+      return res.data || [];
+    },
+
+    // ---- Tindakan stok: retur, buang, prioritas jual ----
+    async catatReturBatch(items = [], catatan = '') {
+      const list = Array.isArray(items) ? items : [items];
+      const payload = {
+        items: list.map((entry) => {
+          if (typeof entry === 'object' && entry !== null) {
+            return {
+              batch_id: String(entry.batchId ?? entry.batch_id ?? entry.id),
+              ...(entry.jumlahRetur !== undefined ? { jumlah_retur: Number(entry.jumlahRetur) } : {}),
+              ...(entry.catatan ? { catatan: entry.catatan } : {}),
+            };
+          }
+          return { batch_id: String(entry) };
+        }),
+        catatan: catatan || '',
+      };
+      const res = await apiRequest('/retur', { method: 'POST', body: payload });
+      return {
+        sukses: true,
+        count: res.data?.jumlah_diproses ?? 0,
+        returnLogs: res.data?.retur || [],
+      };
+    },
+
+    async catatDibuangBatch(batchId, jumlahDibuang, alasan = 'Obat kedaluwarsa / lewat batas retur') {
+      const body = { alasan };
+      if (jumlahDibuang !== undefined && jumlahDibuang !== null && jumlahDibuang !== '') {
+        body.jumlah_dibuang = Number(jumlahDibuang);
+      }
+      const res = await apiRequest(`/batches/${encodeURIComponent(batchId)}/buang`, {
+        method: 'POST',
+        body,
+      });
+      return { sukses: true, data: res.data };
+    },
+
+    async tandaiPrioritasJual(batchId, jumlahTerjual = 0, catatan = '') {
+      const body = {
+        jumlah_terjual: Number(jumlahTerjual) || 0,
+        catatan: catatan || '',
+      };
+      const res = await apiRequest(`/batches/${encodeURIComponent(batchId)}/prioritas-jual`, {
+        method: 'PATCH',
+        body,
+      });
+      return { sukses: true, data: res.data };
+    },
+
+    async getRiwayatRetur() {
+      const res = await apiRequest('/retur');
+      return (res.data || []).map((r) => ({
+        ...r,
+        nilai_retur: Number(r.nilai_retur ?? 0),
+        jumlah_diretur: Number(r.jumlah_diretur ?? 0),
+        tanggal: formatTanggalLog(r.tanggal),
+      }));
+    },
+
+    async getRiwayatDibuang() {
+      const res = await apiRequest('/pembuangan');
+      return (res.data || []).map((r) => ({
+        ...r,
+        nilai_dibuang: Number(r.nilai_dibuang ?? 0),
+        jumlah_dibuang: Number(r.jumlah_dibuang ?? 0),
+        tanggal: formatTanggalLog(r.tanggal),
+      }));
+    },
+
+    // ---- Penyesuaian stok (opname) ----
+    async simpanPenyesuaianStok(batchId, jumlahSesudah, alasan) {
+      const res = await apiRequest('/penyesuaian-stok', {
+        method: 'POST',
+        body: {
+          batch_id: String(batchId),
+          jumlah_sesudah: Number(jumlahSesudah),
+          alasan: alasan || 'Penyesuaian cek fisik',
+        },
+      });
+      return { sukses: true, data: res.data };
+    },
+
+    async terapkanOpnameMassal(items = [], alasan = 'Impor opname / migrasi stok awal') {
+      const payload = {
+        items: (items || []).map((it) => ({
+          ...(it.batch_id ? { batch_id: String(it.batch_id) } : {}),
+          ...(it.nomor_batch ? { nomor_batch: String(it.nomor_batch) } : {}),
+          ...(it.nama_obat ? { nama_obat: String(it.nama_obat) } : {}),
+          jumlah_sesudah: Math.max(0, Number(it.jumlah ?? it.jumlah_sesudah ?? 0)),
+          ...(it.alasan ? { alasan: it.alasan } : {}),
+        })),
+        alasan,
+      };
+      const res = await apiRequest('/penyesuaian-stok/massal', { method: 'POST', body: payload });
+      return {
+        sukses: true,
+        updatedCount: res.data?.jumlah_berhasil ?? 0,
+        createdCount: 0,
+        failedCount: res.data?.jumlah_gagal ?? 0,
+        total: res.data?.total_baris ?? items.length,
+        detail: res.data,
+      };
+    },
+
+    async getRiwayatPenyesuaian() {
+      const res = await apiRequest('/penyesuaian-stok', { query: { limit: 200 } });
+      return (res.data || []).map((log) => ({
+        ...log,
+        nomor_batch: log.nomor_batch ?? '',
+        tanggal: formatTanggalLog(log.tanggal),
+      }));
+    },
+
+    // ---- Ringkasan dashboard ----
+    async getDashboardSummary() {
+      const res = await apiRequest('/dashboard/ringkasan');
+      const d = res.data || {};
+      return {
+        sukses: true,
+        data: {
+          tanggal_acuan: d.tanggal_acuan || INITIAL_SETTINGS.tanggal_acuan,
+          total_nilai_persediaan: Number(d.total_nilai_persediaan ?? 0),
+          total_batch_aktif: Number(d.total_batch_aktif ?? 0),
+          jumlah_batch_berisiko: Number(d.jumlah_batch_berisiko_tinggi ?? 0),
+          total_nilai_berisiko: Number(d.total_nilai_berisiko_hangus ?? 0),
+          persentase_berisiko: Number(d.persentase_nilai_berisiko ?? 0).toFixed(1),
+          distributor_terancam: (d.distributor_berisiko_terbanyak || []).slice(0, 4).map((x) => ({
+            id: x.distributor_id,
+            nama: x.nama_distributor,
+            nilai: Number(x.nilai_berisiko ?? 0),
+            batch_count: Number(x.jumlah_batch_berisiko ?? 0),
+          })),
+          tindakan_segera: d.tindakan_segera || [],
+        },
+      };
+    },
+
+    // ---- Pengaturan operasional & profil/kategori/SOP ----
+    async getSettings() {
+      try {
+        const res = await apiRequest('/pengaturan');
+        return { ...INITIAL_SETTINGS, ...(res.data || {}) };
+      } catch (err) {
+        // Karyawan tidak memiliki akses GET /pengaturan (403); ambil tanggal_acuan dari /batches
+        if (err && err.status === 403) {
+          const bRes = await apiRequest('/batches', { query: { limit: 1 } }).catch(() => null);
+          return {
+            ...INITIAL_SETTINGS,
+            tanggal_acuan: bRes?.meta?.tanggal_acuan || INITIAL_SETTINGS.tanggal_acuan,
+          };
+        }
+        throw err;
+      }
+    },
+
+    async updateSettings(newSettings) {
+      const payload = {};
+      if (newSettings.tanggal_acuan !== undefined) payload.tanggal_acuan = newSettings.tanggal_acuan;
+      if (newSettings.stok_minimum_default !== undefined) payload.stok_minimum_default = Number(newSettings.stok_minimum_default);
+      if (newSettings.batas_kedaluwarsa_warning_hari !== undefined) payload.batas_kedaluwarsa_warning_hari = Number(newSettings.batas_kedaluwarsa_warning_hari);
+      if (newSettings.batas_retur_warning_hari !== undefined) payload.batas_retur_warning_hari = Number(newSettings.batas_retur_warning_hari);
+      const res = await apiRequest('/pengaturan', { method: 'PUT', body: payload });
+      return { sukses: true, data: res.data, meta: res.meta };
+    },
+
+    async updateAturanDistributor(distributorId, bulanBaru, keterangan = null) {
+      const res = await apiRequest(`/pengaturan/aturan-retur/${encodeURIComponent(distributorId)}`, {
+        method: 'PUT',
+        body: {
+          bulan_sebelum_kedaluwarsa: Number(bulanBaru),
+          ...(keterangan !== null ? { keterangan } : {}),
+        },
+      });
+      return { sukses: true, data: res.data, pesan: res.pesan };
+    },
+
+    async getProfile() {
+      const res = await apiRequest('/pengaturan/profil');
+      return { ...DEFAULT_PROFILE, ...(res.data || {}) };
+    },
+
+    async updateProfile(nextProfile) {
+      const { nib: _omit, ...cleaned } = nextProfile || {};
+      const merged = { ...DEFAULT_PROFILE, ...cleaned };
+      const res = await apiRequest('/pengaturan/profil', { method: 'PUT', body: merged });
+      return { sukses: true, data: { ...DEFAULT_PROFILE, ...(res.data || {}) } };
+    },
+
+    async getKategoriList() {
+      const res = await apiRequest('/pengaturan/kategori');
+      return Array.isArray(res.data) && res.data.length > 0 ? res.data : DEFAULT_KATEGORI;
+    },
+
+    async saveKategoriList(nextList) {
+      const res = await apiRequest('/pengaturan/kategori', { method: 'PUT', body: nextList });
+      return { sukses: true, data: res.data };
+    },
+
+    async getSopSteps() {
+      const res = await apiRequest('/pengaturan/sop');
+      return Array.isArray(res.data) && res.data.length > 0 ? res.data : DEFAULT_SOP_STEPS;
+    },
+
+    async saveSopSteps(steps) {
+      const res = await apiRequest('/pengaturan/sop', { method: 'PUT', body: steps });
+      return { sukses: true, data: res.data };
+    },
+
+    // ---- Hitung ulang skor risiko AI ----
+    async hitungUlangRisiko(opsi = {}) {
+      const res = await apiRequest('/risiko/hitung-ulang', { method: 'POST', body: opsi });
+      return { sukses: true, data: res.data, pesan: res.pesan };
+    },
+
+    // ---- Cadangan data (ekspor snapshot live) ----
+    async exportFullBackup() {
+      const [profile, settings, distributors, kategori, sop_steps, batchesRes, logs, return_logs, disposal_logs] =
+        await Promise.all([
+          this.getProfile(),
+          this.getSettings(),
+          this.getDistributors(),
+          this.getKategoriList(),
+          this.getSopSteps(),
+          this.getBatches({ hanya_aktif: false }),
+          this.getRiwayatPenyesuaian(),
+          this.getRiwayatRetur(),
+          this.getRiwayatDibuang(),
+        ]);
+      return {
+        aplikasi: 'SIMAAF Apotek Asahan Farma (Supabase Live)',
+        versi_skema: 2,
+        dieksport_pada: new Date().toISOString(),
+        data: {
+          profile,
+          settings,
+          distributors,
+          kategori,
+          sop_steps,
+          batches: batchesRes.data || [],
+          logs,
+          return_logs,
+          disposal_logs,
+        },
+      };
+    },
+
+    async importFullBackup() {
+      throw new Error('Impor cadangan penuh dinonaktifkan pada mode live Supabase demi keamanan data produksi.');
+    },
+
+    async resetDemoData() {
+      throw new Error('Reset data demo hanya tersedia pada mode simulasi lokal (VITE_USE_MOCK=true).');
+    },
+  };
+}
