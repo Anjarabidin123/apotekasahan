@@ -100,6 +100,36 @@ function buatRouterBisnis({ bisnis, auth = {}, cronSecret } = {}) {
     return ok(res, `Aturan retur berhasil diperbarui. ${hasil.total_batch_terdampak} batch terkait telah dihitung ulang batas returnya.`, hasil);
   }));
 
+  // ---- Pengaturan sekunder (Profil Apotek, Kategori, SOP -> JSON di tabel pengaturan) ----
+  r.get('/pengaturan/profil', wajibLogin, h(async (_req, res) =>
+    ok(res, 'Profil apotek berhasil dimuat', await bisnis.pengaturan.ambilJson('profil_apotek', null))));
+  r.put('/pengaturan/profil', wajibAdmin, h(async (req, res) => {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      throw new GalatBisnis(400, 'ERR_VALIDASI', 'Data profil harus berupa objek');
+    }
+    return ok(res, 'Profil apotek berhasil diperbarui', await bisnis.pengaturan.simpanJson('profil_apotek', req.body));
+  }));
+
+  r.get('/pengaturan/kategori', wajibLogin, h(async (_req, res) =>
+    ok(res, 'Daftar kategori obat berhasil dimuat', await bisnis.pengaturan.ambilJson('kategori_list', null))));
+  r.put('/pengaturan/kategori', wajibAdmin, h(async (req, res) => {
+    const list = Array.isArray(req.body) ? req.body : req.body && req.body.items;
+    if (!Array.isArray(list)) {
+      throw new GalatBisnis(400, 'ERR_VALIDASI', 'Daftar kategori harus berupa array');
+    }
+    return ok(res, 'Daftar kategori obat berhasil disimpan', await bisnis.pengaturan.simpanJson('kategori_list', list));
+  }));
+
+  r.get('/pengaturan/sop', wajibLogin, h(async (_req, res) =>
+    ok(res, 'Langkah SOP berhasil dimuat', await bisnis.pengaturan.ambilJson('sop_steps', null))));
+  r.put('/pengaturan/sop', wajibAdmin, h(async (req, res) => {
+    const steps = Array.isArray(req.body) ? req.body : req.body && req.body.items;
+    if (!Array.isArray(steps)) {
+      throw new GalatBisnis(400, 'ERR_VALIDASI', 'Daftar SOP harus berupa array');
+    }
+    return ok(res, 'Langkah SOP berhasil disimpan', await bisnis.pengaturan.simpanJson('sop_steps', steps));
+  }));
+
   // ---- Pengingat ----
   r.get('/pengingat', wajibLogin, h(async (req, res) => {
     const q = validasi(skema.queryPengingat, req.query);
@@ -110,6 +140,11 @@ function buatRouterBisnis({ bisnis, auth = {}, cronSecret } = {}) {
     ok(res, 'Notifikasi berhasil diambil', await bisnis.laporan.notifikasi())));
 
   // ---- Penyesuaian stok ----
+  r.get('/penyesuaian-stok', wajibLogin, h(async (req, res) => {
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200));
+    return ok(res, 'Riwayat penyesuaian stok berhasil dimuat', await bisnis.penyesuaian.daftarSemua({ limit }));
+  }));
+
   r.post('/penyesuaian-stok', wajibLogin, h(async (req, res) => {
     const body = validasi(skema.penyesuaian, req.body || {});
     return ok(res, 'Stok berhasil disesuaikan', await bisnis.penyesuaian.sesuaikan(body, req.user));

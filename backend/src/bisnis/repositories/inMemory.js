@@ -2,7 +2,8 @@
 
 /**
  * Repository di memori. Dipakai untuk tes dan untuk menjalankan modul bisnis
- * tanpa database. Bentuk datanya meniru tabel di docs/02-Desain-Database.md.
+ * tanpa database. Bentuk datanya meniru tabel di docs/02-Desain-Database.md
+ * dan melengkapi method penuh agar 100% sinkron dengan `postgres.js`.
  */
 const { spesifikasiId, idBerikutnyaDariDaftar } = require('../domain/id');
 
@@ -24,13 +25,18 @@ function buatRepoMemori(awal = {}) {
     pembuangan_batch: [],
     ...salin(awal),
   };
-  const seq = { penyesuaian_stok: db.penyesuaian_stok.length, riwayat_inferensi: db.riwayat_inferensi.length, retur_batch: db.retur_batch.length, pembuangan_batch: db.pembuangan_batch.length };
+  const seq = {
+    penyesuaian_stok: db.penyesuaian_stok.length,
+    riwayat_inferensi: db.riwayat_inferensi.length,
+    retur_batch: db.retur_batch.length,
+    pembuangan_batch: db.pembuangan_batch.length,
+  };
   const sekarang = () => new Date().toISOString();
 
   function gabungBatch(b) {
-    const o = db.obat.find((x) => x.id === b.obat_id) || {};
-    const d = db.distributor.find((x) => x.id === b.distributor_id) || {};
-    const a = db.aturan_retur.find((x) => x.distributor_id === b.distributor_id);
+    const o = db.obat.find((x) => String(x.id) === String(b.obat_id)) || {};
+    const d = db.distributor.find((x) => String(x.id) === String(b.distributor_id)) || {};
+    const a = db.aturan_retur.find((x) => String(x.distributor_id) === String(b.distributor_id));
     return {
       ...salin(b),
       kode_obat: o.kode_obat,
@@ -38,15 +44,16 @@ function buatRepoMemori(awal = {}) {
       kategori: o.kategori,
       satuan: o.satuan,
       stok_minimum: o.stok_minimum,
+      perlu_resep: o.perlu_resep ?? false,
       kode_distributor: d.kode,
       nama_distributor: d.nama,
       telepon_distributor: d.telepon,
-      aturan_retur_bulan: a ? a.bulan_sebelum_kedaluwarsa : null,
+      aturan_retur_bulan: a ? a.bulan_sebelum_kedaluwarsa : (d.aturan_retur_bulan ?? null),
     };
   }
 
   function riwayatTindakan(r) {
-    const b = db.batch.find((x) => x.id === r.batch_id);
+    const b = db.batch.find((x) => String(x.id) === String(r.batch_id));
     const g = b ? gabungBatch(b) : {};
     return {
       ...salin(r),
@@ -61,27 +68,88 @@ function buatRepoMemori(awal = {}) {
 
   const repo = {
     _db: () => db,
+    async ambilPenggunaByEmail(email) {
+      const u = db.pengguna.find((x) => String(x.email || '').toLowerCase() === String(email || '').toLowerCase());
+      return u ? salin(u) : null;
+    },
+    async ambilPenggunaById(id) {
+      const u = db.pengguna.find((x) => x.id === id);
+      return u ? salin(u) : null;
+    },
     async ambilPengaturan() {
       return { ...db.pengaturan };
     },
     async simpanPengaturan(obj) {
       for (const [k, v] of Object.entries(obj)) db.pengaturan[k] = String(v);
     },
+    async daftarObat({ search, kategori, distributor_id } = {}) {
+      let list = db.obat.filter((o) => o.is_active !== false);
+      if (search) {
+        const q = String(search).toLowerCase();
+        list = list.filter((o) => String(o.nama_obat || '').toLowerCase().includes(q) || String(o.kode_obat || '').toLowerCase().includes(q));
+      }
+      if (kategori) list = list.filter((o) => o.kategori === kategori);
+      if (distributor_id) list = list.filter((o) => String(o.distributor_id) === String(distributor_id));
+      return salin(list);
+    },
+    async daftarDistributor() {
+      return db.distributor
+        .filter((d) => d.is_active !== false)
+        .map((d) => {
+          const a = db.aturan_retur.find((x) => String(x.distributor_id) === String(d.id));
+          return {
+            ...salin(d),
+            aturan_retur_bulan: a ? a.bulan_sebelum_kedaluwarsa : (d.aturan_retur_bulan ?? null),
+          };
+        });
+    },
     async ambilDistributor(id) {
       const d = db.distributor.find((x) => String(x.id) === String(id));
       return d ? salin(d) : null;
     },
-    async daftarAturanRetur() {
-      return db.distributor.map((d) => {
-        const a = db.aturan_retur.find((x) => String(x.distributor_id) === String(d.id));
-        return {
-          distributor_id: d.id,
-          kode_distributor: d.kode,
-          nama_distributor: d.nama,
-          bulan_sebelum_kedaluwarsa: a ? a.bulan_sebelum_kedaluwarsa : null,
-          keterangan: a ? a.keterangan ?? null : null,
-        };
+    async buatDistributor(rec) {
+      const baru = {
+        id: rec.id,
+        kode: rec.kode || rec.id,
+        nama: rec.nama,
+        aturan_retur_bulan: Number(rec.aturan_retur_bulan ?? 0),
+        diskon_umum_persen: Number(rec.diskon_umum_persen ?? 0),
+        alamat: rec.alamat || null,
+        telepon: rec.telepon || null,
+        email: rec.email || null,
+        kontak_person: rec.kontak_person || null,
+        keterangan: rec.keterangan_retur || null,
+        is_active: true,
+      };
+      db.distributor.push(baru);
+      db.aturan_retur.push({
+        id: db.aturan_retur.length + 1,
+        distributor_id: baru.id,
+        bulan_sebelum_kedaluwarsa: baru.aturan_retur_bulan,
+        keterangan: baru.keterangan,
+        created_at: sekarang(),
       });
+      return salin(baru);
+    },
+    async hapusDistributor(id) {
+      const d = db.distributor.find((x) => String(x.id) === String(id) && x.is_active !== false);
+      if (!d) return null;
+      d.is_active = false;
+      return salin({ id: d.id, nama: d.nama });
+    },
+    async daftarAturanRetur() {
+      return db.distributor
+        .filter((d) => d.is_active !== false)
+        .map((d) => {
+          const a = db.aturan_retur.find((x) => String(x.distributor_id) === String(d.id));
+          return {
+            distributor_id: d.id,
+            kode_distributor: d.kode,
+            nama_distributor: d.nama,
+            bulan_sebelum_kedaluwarsa: a ? a.bulan_sebelum_kedaluwarsa : null,
+            keterangan: a ? a.keterangan ?? null : null,
+          };
+        });
     },
     async ambilAturanRetur(distributorId) {
       const a = db.aturan_retur.find((x) => String(x.distributor_id) === String(distributorId));
@@ -113,6 +181,15 @@ function buatRepoMemori(awal = {}) {
       if (hanya_aktif) list = list.filter((b) => b.jumlah_saat_ini > 0 && !['sudah_diretur', 'dibuang'].includes(b.status_retur));
       return list.map(gabungBatch);
     },
+    async buatBanyakBatch(barisList, userId = null) {
+      const hasil = [];
+      for (const b of barisList) {
+        const rec = { ...salin(b), created_by: userId, created_at: sekarang(), updated_at: sekarang() };
+        db.batch.push(rec);
+        hasil.push({ id: rec.id });
+      }
+      return hasil;
+    },
     async perbaruiBatch(id, field) {
       const b = db.batch.find((x) => String(x.id) === String(id));
       if (!b) throw new Error(`Batch ${id} tidak ada`);
@@ -129,13 +206,38 @@ function buatRepoMemori(awal = {}) {
         .sort((a, b) => (a.created_at < b.created_at ? 1 : -1) || b.id - a.id)
         .map((p) => ({
           id: p.id,
+          batch_id: p.batch_id,
           tanggal: p.created_at,
           jumlah_sebelum: p.jumlah_sebelum,
           jumlah_sesudah: p.jumlah_sesudah,
           selisih: p.selisih,
           alasan: p.alasan,
+          jenis: p.jenis || 'opname',
           petugas: (db.pengguna.find((u) => u.id === p.user_id) || {}).nama || null,
         }));
+    },
+    async daftarSemuaPenyesuaian({ limit = 200 } = {}) {
+      return db.penyesuaian_stok
+        .slice()
+        .sort(urutTerbaru)
+        .slice(0, Number(limit) || 200)
+        .map((p) => {
+          const b = db.batch.find((x) => String(x.id) === String(p.batch_id));
+          const g = b ? gabungBatch(b) : {};
+          return {
+            id: p.id,
+            batch_id: p.batch_id,
+            tanggal: p.created_at,
+            jumlah_sebelum: p.jumlah_sebelum,
+            jumlah_sesudah: p.jumlah_sesudah,
+            selisih: p.selisih,
+            alasan: p.alasan,
+            jenis: p.jenis || 'opname',
+            nama_obat: g.nama_obat || null,
+            nomor_batch: g.nomor_batch || null,
+            petugas: (db.pengguna.find((u) => u.id === p.user_id) || {}).nama || 'Petugas Apotek',
+          };
+        });
     },
     async catatRetur(rec) {
       const baris = { id: ++seq.retur_batch, ...salin(rec), created_at: sekarang() };

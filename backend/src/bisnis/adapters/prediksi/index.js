@@ -34,7 +34,11 @@ const LEVEL_KE_LABEL = Object.freeze({ KRITIS: 'tinggi', WASPADA: 'sedang', AMAN
 function keRequestFastApi(fitur, batch = {}, bawaan = {}) {
   const hari = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
   let umur = batch.tanggal_masuk && batch.tanggal_kedaluwarsa ? hari(batch.tanggal_kedaluwarsa, batch.tanggal_masuk) : null;
-  if (!Number.isFinite(umur) || umur <= 0) umur = Math.round(Number(fitur.sisa_hari_ke_kedaluwarsa));
+  if (!Number.isFinite(umur) || umur <= 0) {
+    umur = fitur.sisa_hari_ke_kedaluwarsa !== null && fitur.sisa_hari_ke_kedaluwarsa !== undefined
+      ? Math.round(Number(fitur.sisa_hari_ke_kedaluwarsa))
+      : null;
+  }
   const aturan = Math.max(0, Math.round(Number(fitur.aturan_retur_bulan) || 0));
   const qty = Math.round(Number(fitur.jumlah_awal));
   const harga = Number(fitur.harga_beli_satuan);

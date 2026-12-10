@@ -2,7 +2,10 @@
 
 const express = require('express');
 const cors = require('cors');
-const { buatRouterBisnis } = require('./bisnis/http/router');
+const { buatRouterBisnis, authDefault } = require('./bisnis/http/router');
+const { buatMiddlewareAuth } = require('./auth');
+const { buatRouterAuth } = require('./routes/auth');
+const { buatRouterMaster } = require('./routes/master');
 
 const gagal = (res, status, pesan, error_kode) => res.status(status).json({ sukses: false, pesan, error_kode });
 
@@ -12,7 +15,17 @@ function headerPeran(req, _res, next) {
   next();
 }
 
-function buatApp({ bisnis, auth, cronSecret, asalCors = [], izinkanHeaderPeran = false, logger = console } = {}) {
+function buatApp({
+  bisnis,
+  repo,
+  auth,
+  jwtSecret,
+  jwtExpiresIn = '12h',
+  cronSecret,
+  asalCors = [],
+  izinkanHeaderPeran = false,
+  logger = console,
+} = {}) {
   if (!bisnis) throw new Error('bisnis wajib diisi');
 
   const app = express();
@@ -21,10 +34,13 @@ function buatApp({ bisnis, auth, cronSecret, asalCors = [], izinkanHeaderPeran =
   app.set('logger', logger);
 
   app.use(cors({ origin: asalCors.length ? asalCors : false }));
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '2mb' }));
 
-  // header X-Peran cuma buat ngetes lokal sebelum login jwt jadi, jangan dinyalain di render
+  // Header X-Peran hanya untuk uji lokal bila diizinkan secara eksplisit
   if (izinkanHeaderPeran) app.use(headerPeran);
+
+  const authEfektif = auth || (jwtSecret ? buatMiddlewareAuth({ jwtSecret }) : authDefault);
+  const repoEfektif = repo || bisnis._repo || null;
 
   const api = express.Router();
   api.get('/health', (_req, res) => res.json({
@@ -32,7 +48,12 @@ function buatApp({ bisnis, auth, cronSecret, asalCors = [], izinkanHeaderPeran =
     pesan: 'Server berjalan normal',
     data: { status: 'ok', waktu: new Date().toISOString() },
   }));
-  api.use(buatRouterBisnis({ bisnis, auth, cronSecret }));
+
+  api.use(buatRouterAuth({ repo: repoEfektif, jwtSecret, jwtExpiresIn, auth: authEfektif }));
+  if (repoEfektif) {
+    api.use(buatRouterMaster({ repo: repoEfektif, bisnis, auth: authEfektif }));
+  }
+  api.use(buatRouterBisnis({ bisnis, auth: authEfektif, cronSecret }));
 
   app.use('/api/v1', api);
 

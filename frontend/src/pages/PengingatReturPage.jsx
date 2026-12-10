@@ -801,7 +801,7 @@ export function PengingatReturPage({
           filteredAndSortedList.map((item) => {
             const pbfMeta = distributors.find(
               (d) =>
-                Number(d.id) === Number(item.distributor_id) ||
+                String(d.id) === String(item.distributor_id) ||
                 d.nama === item.nama_distributor
             );
             const waText = `Halo ${pbfMeta?.kontak || 'Tim Retur'} (${item.nama_distributor}), kami dari ${

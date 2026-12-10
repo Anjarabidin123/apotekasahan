@@ -45,6 +45,11 @@ function buatLayananPenyesuaian(ctx) {
     return repo.daftarPenyesuaian(batchId);
   }
 
+  async function daftarSemua(opsi = {}) {
+    if (typeof repo.daftarSemuaPenyesuaian !== 'function') return [];
+    return repo.daftarSemuaPenyesuaian(opsi);
+  }
+
   /**
    * Opname massal (docs/03 §10.1). Tiap baris = satu transaksi sendiri, jadi baris
    * yang salah tidak menggagalkan baris lain. Pencocokan baris:
@@ -83,7 +88,7 @@ function buatLayananPenyesuaian(ctx) {
     return { total_baris: items.length, jumlah_berhasil: berhasil.length, jumlah_gagal: gagal.length, berhasil, gagal };
   }
 
-  return { sesuaikan, sesuaikanMassal, riwayat };
+  return { sesuaikan, sesuaikanMassal, riwayat, daftarSemua };
 }
 
 module.exports = { buatLayananPenyesuaian };

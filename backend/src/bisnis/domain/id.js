@@ -64,6 +64,17 @@ function validId(entitas, nilai) {
   return typeof nilai === 'string' && spek.regex.test(nilai);
 }
 
+/**
+ * Validasi ID obat yang menerima format kode VARCHAR (`OBT001`) maupun integer
+ * positif (`1..212`) sesuai skema tabel `public.obat` di Supabase.
+ */
+function validIdObat(nilai) {
+  if (validId('obat', nilai)) return true;
+  if (typeof nilai === 'number') return Number.isInteger(nilai) && nilai >= 1;
+  if (typeof nilai === 'string' && /^[1-9]\d*$/.test(nilai)) return true;
+  return false;
+}
+
 function ekstrakNomorId(entitas, nilai) {
   const spek = spesifikasiId(entitas);
   if (typeof nilai !== 'string') return null;
@@ -130,6 +141,7 @@ module.exports = {
   spesifikasiId,
   formatId,
   validId,
+  validIdObat,
   ekstrakNomorId,
   idBerikutnyaDariMaks,
   idBerikutnyaDariDaftar,

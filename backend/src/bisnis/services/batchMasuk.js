@@ -5,7 +5,7 @@ const uang = require('../lib/uang');
 const { galat } = require('../lib/galat');
 const retur = require('../domain/retur');
 const { STATUS_RISIKO, KETERANGAN_BELUM } = require('../domain/risiko');
-const { validId } = require('../domain/id');
+const { validId, validIdObat } = require('../domain/id');
 
 /**
  * TITIK SAMBUNG dengan endpoint POST /faktur/simpan-batch milik Charlene. [A-21]
@@ -26,8 +26,8 @@ function buatLayananBatchMasuk(ctx) {
     if (item.id !== undefined && item.id !== null && !validId('batch', item.id)) {
       detail.push({ field: f('id'), pesan: 'Format ID batch tidak valid (contoh: B00001); buat lewat repo.buatDaftarIdBerikutnya("batch", ...)' });
     }
-    if (item.obat_id !== undefined && item.obat_id !== null && !validId('obat', item.obat_id)) {
-      detail.push({ field: f('obat_id'), pesan: 'Format ID obat tidak valid (contoh: OBT001)' });
+    if (item.obat_id !== undefined && item.obat_id !== null && !validIdObat(item.obat_id)) {
+      detail.push({ field: f('obat_id'), pesan: 'Format ID obat tidak valid (contoh: OBT001 atau ID integer >= 1)' });
     }
     if (!item.nomor_batch || !String(item.nomor_batch).trim()) detail.push({ field: f('nomor_batch'), pesan: 'Kolom ini wajib diisi' });
     if (!tgl.valid(item.tanggal_kedaluwarsa)) {

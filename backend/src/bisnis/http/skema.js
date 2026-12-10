@@ -16,7 +16,13 @@ const skemaId = (entitas) => {
 };
 
 const idBatch = skemaId('batch');
-const idObat = skemaId('obat');
+const idObat = Joi.alternatives().try(
+  skemaId('obat'),
+  Joi.string().pattern(/^[1-9]\d*$/),
+  Joi.number().integer().min(1)
+).messages({
+  'alternatives.match': 'Format ID obat tidak valid (contoh: OBT001 atau ID integer >= 1)',
+});
 const idDistributor = skemaId('distributor');
 
 const pesanUmum = {

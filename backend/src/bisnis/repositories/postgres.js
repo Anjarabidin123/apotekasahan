@@ -1,39 +1,122 @@
 'use strict';
 
 /**
- * Implementasi repository dengan raw SQL `pg`, mengikuti skema
- * docs/02-Desain-Database.md v1.0 (Charlene & Kendrick).
+ * Implementasi repository PostgreSQL (raw `pg`) untuk skema Supabase
+ * project `asah-dicoding-capstone` (tabel eksisting: distributor, obat,
+ * batch_stok, transaksi_keluar, retur + migrasi aditif 001..003).
  *
- * BELUM DIUJI ke database sungguhan. Kalau nama tabel/kolom di migration final
- * berbeda, cukup ubah SQL di file ini.
- *
- * Pemakaian:  const { Pool } = require('pg');
- *             const repo = buatRepoPostgres(new Pool({ connectionString: process.env.DATABASE_URL }));
+ * Semua kontrak method mengikuti `repositories/KONTRAK.md` agar lapisan
+ * services/ dan domain/ tetap independen dari nama tabel/kolom DB.
  */
 
 const { spesifikasiId, idBerikutnyaDariMaks } = require('../domain/id');
 
-const KOLOM_BATCH_BOLEH_DIUBAH = new Set([
-  'jumlah_saat_ini', 'nilai_total', 'batas_retur', 'status_retur',
-  'skor_risiko', 'status_risiko', 'keterangan', 'prioritas_jual', 'prioritas_jual_pada',
-]);
+const PETA_KOLOM_BATCH = Object.freeze({
+  jumlah_saat_ini: 'sisa_akhir',
+  nilai_total: 'nilai_total',
+  batas_retur: 'batas_retur',
+  status_retur: 'status_retur',
+  skor_risiko: 'skor_risiko',
+  status_risiko: 'status_risiko',
+  keterangan: 'keterangan',
+  prioritas_jual: 'prioritas_jual',
+  prioritas_jual_pada: 'prioritas_jual_pada',
+  status_aktif: 'status_aktif',
+});
 
-const SELECT_BATCH = `
-  SELECT b.*,
-         o.kode_obat, o.nama_obat, o.kategori, o.satuan, o.stok_minimum,
-         d.kode AS kode_distributor, d.nama AS nama_distributor, d.telepon AS telepon_distributor,
-         a.bulan_sebelum_kedaluwarsa AS aturan_retur_bulan
-    FROM batch b
-    JOIN obat o ON o.id = b.obat_id
-    JOIN distributor d ON d.id = b.distributor_id
-    LEFT JOIN aturan_retur a ON a.distributor_id = b.distributor_id`;
+const TABEL_ID_SUPABASE = Object.freeze({
+  batch: Object.freeze({ tabel: 'batch_stok', kolom: 'batch_id' }),
+  obat: Object.freeze({ tabel: 'obat', kolom: 'kode_obat' }),
+  distributor: Object.freeze({ tabel: 'distributor', kolom: 'dist_id' }),
+});
 
-const p = (n) => '$' + n; // placeholder parameter pg
+const KOLOM_SELECT_BATCH_INTI = `
+  b.batch_id AS id,
+  b.obat_id,
+  COALESCE(b.dist_id, o.dist_id) AS distributor_id,
+  b.no_batch AS nomor_batch,
+  b.exp AS tanggal_kedaluwarsa,
+  b.tgl_masuk AS tanggal_masuk,
+  b.qty_masuk AS jumlah_awal,
+  b.sisa_akhir AS jumlah_saat_ini,
+  b.harga AS harga_beli_satuan,
+  COALESCE(b.nilai_total, b.sisa_akhir * b.harga) AS nilai_total,
+  b.batas_retur,
+  b.status_retur,
+  b.skor_risiko,
+  b.status_risiko,
+  b.keterangan,
+  b.prioritas_jual,
+  b.prioritas_jual_pada,
+  b.status_aktif,
+  b.qty_keluar_total,
+  COALESCE(o.kode_obat, 'OBT' || LPAD(o.obat_id::text, 3, '0')) AS kode_obat,
+  o.nama_obat,
+  o.kategori,
+  o.satuan,
+  o.stok_minimum,
+  o.perlu_resep,
+  o.kelas_perputaran,
+  d.dist_id AS kode_distributor,
+  d.nama_samaran AS nama_distributor,
+  d.telepon AS telepon_distributor,
+  d.aturan_retur_bulan`;
+
+const CTE_PENJUALAN_OBAT = `
+  WITH rentang_trx AS (
+    SELECT GREATEST(COALESCE((MAX(tanggal) - MIN(tanggal)) + 1, 365), 1)::numeric AS jumlah_hari
+      FROM transaksi_keluar
+  ),
+  penjualan_obat AS (
+    SELECT b2.obat_id,
+           ROUND(COALESCE(SUM(t.jumlah), 0)::numeric / (SELECT jumlah_hari FROM rentang_trx), 4) AS rata_rata_penjualan_harian
+      FROM transaksi_keluar t
+      JOIN batch_stok b2 ON b2.batch_id = t.batch_id
+     GROUP BY b2.obat_id
+  )`;
+
+const SELECT_BATCH_DAFTAR = `${CTE_PENJUALAN_OBAT}
+  SELECT ${KOLOM_SELECT_BATCH_INTI},
+         COALESCE(pj.rata_rata_penjualan_harian, 0) AS rata_rata_penjualan_harian
+    FROM batch_stok b
+    JOIN obat o ON o.obat_id = b.obat_id
+    JOIN distributor d ON d.dist_id = COALESCE(b.dist_id, o.dist_id)
+    LEFT JOIN penjualan_obat pj ON pj.obat_id = b.obat_id`;
+
+// Query ambilBatch tunggal tanpa GROUP BY pada JOIN agar aman untuk FOR UPDATE OF b
+const SELECT_BATCH_TUNGGAL = `
+  SELECT ${KOLOM_SELECT_BATCH_INTI},
+         COALESCE((
+           SELECT ROUND(
+             COALESCE(SUM(t.jumlah), 0)::numeric
+             / GREATEST(COALESCE((SELECT (MAX(tanggal) - MIN(tanggal)) + 1 FROM transaksi_keluar), 365), 1)::numeric,
+             4
+           )
+             FROM transaksi_keluar t
+             JOIN batch_stok b2 ON b2.batch_id = t.batch_id
+            WHERE b2.obat_id = b.obat_id
+         ), 0) AS rata_rata_penjualan_harian
+    FROM batch_stok b
+    JOIN obat o ON o.obat_id = b.obat_id
+    JOIN distributor d ON d.dist_id = COALESCE(b.dist_id, o.dist_id)`;
+
+const p = (n) => '$' + n;
 
 function buatRepo(exec, pool) {
   const q = async (text, params) => (await exec(text, params)).rows;
 
   const repo = {
+    // ---- Pengguna (Auth) ----
+    async ambilPenggunaByEmail(email) {
+      const rows = await q('SELECT id, nama, email, password_hash, role, is_active FROM pengguna WHERE LOWER(email) = LOWER($1) LIMIT 1', [email]);
+      return rows[0] || null;
+    },
+    async ambilPenggunaById(id) {
+      const rows = await q('SELECT id, nama, email, role, is_active FROM pengguna WHERE id = $1 LIMIT 1', [id]);
+      return rows[0] || null;
+    },
+
+    // ---- Pengaturan ----
     async ambilPengaturan() {
       const rows = await q('SELECT kunci, nilai FROM pengaturan');
       return Object.fromEntries(rows.map((r) => [r.kunci, r.nilai]));
@@ -47,37 +130,155 @@ function buatRepo(exec, pool) {
         );
       }
     },
+
+    // ---- Master Obat & Distributor ----
+    async daftarObat({ search, kategori, distributor_id } = {}) {
+      const where = ['o.is_active = true'];
+      const params = [];
+      if (search) {
+        params.push(`%${search}%`);
+        where.push(`(o.nama_obat ILIKE ${p(params.length)} OR COALESCE(o.kode_obat, '') ILIKE ${p(params.length)})`);
+      }
+      if (kategori) {
+        params.push(kategori);
+        where.push(`o.kategori = ${p(params.length)}`);
+      }
+      if (distributor_id) {
+        params.push(distributor_id);
+        where.push(`o.dist_id = ${p(params.length)}`);
+      }
+      return q(
+        `SELECT o.obat_id AS id,
+                COALESCE(o.kode_obat, 'OBT' || LPAD(o.obat_id::text, 3, '0')) AS kode_obat,
+                o.nama_obat,
+                o.kategori,
+                o.satuan,
+                o.harga_beli_ref,
+                o.perlu_resep,
+                o.kelas_perputaran,
+                o.stok_minimum,
+                o.dist_id AS distributor_id,
+                d.nama_samaran AS nama_distributor
+           FROM obat o
+           LEFT JOIN distributor d ON d.dist_id = o.dist_id
+          WHERE ${where.join(' AND ')}
+          ORDER BY o.obat_id`,
+        params
+      );
+    },
+    async daftarDistributor() {
+      return q(
+        `SELECT dist_id AS id,
+                dist_id AS kode,
+                nama_samaran AS nama,
+                aturan_retur_bulan,
+                diskon_umum_persen,
+                alamat,
+                telepon,
+                email,
+                kontak_person,
+                keterangan_retur AS keterangan,
+                is_active
+           FROM distributor
+          WHERE is_active = true
+          ORDER BY dist_id`
+      );
+    },
     async ambilDistributor(id) {
-      const rows = await q('SELECT * FROM distributor WHERE id = $1', [id]);
+      const rows = await q(
+        `SELECT dist_id AS id,
+                dist_id AS kode,
+                nama_samaran AS nama,
+                aturan_retur_bulan,
+                diskon_umum_persen,
+                alamat,
+                telepon,
+                email,
+                kontak_person,
+                keterangan_retur AS keterangan,
+                is_active
+           FROM distributor
+          WHERE dist_id = $1`,
+        [id]
+      );
       return rows[0] || null;
     },
+    async buatDistributor(rec) {
+      const rows = await q(
+        `INSERT INTO distributor (
+           dist_id, nama_samaran, aturan_retur_bulan, diskon_umum_persen,
+           alamat, telepon, email, kontak_person, keterangan_retur, is_active
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true)
+         RETURNING dist_id AS id, dist_id AS kode, nama_samaran AS nama,
+                   aturan_retur_bulan, diskon_umum_persen, alamat, telepon, email,
+                   kontak_person, keterangan_retur AS keterangan, is_active`,
+        [
+          rec.id,
+          rec.nama,
+          Number(rec.aturan_retur_bulan ?? 0),
+          Number(rec.diskon_umum_persen ?? 0),
+          rec.alamat || null,
+          rec.telepon || null,
+          rec.email || null,
+          rec.kontak_person || null,
+          rec.keterangan_retur || null,
+        ]
+      );
+      return rows[0];
+    },
+    async hapusDistributor(id) {
+      const rows = await q(
+        `UPDATE distributor
+            SET is_active = false, updated_at = NOW()
+          WHERE dist_id = $1 AND is_active = true
+          RETURNING dist_id AS id, nama_samaran AS nama`,
+        [id]
+      );
+      return rows[0] || null;
+    },
+
+    // ---- Aturan Retur (disimpan langsung pada tabel distributor Supabase) ----
     async daftarAturanRetur() {
       return q(
-        `SELECT d.id AS distributor_id, d.kode AS kode_distributor, d.nama AS nama_distributor,
-                a.bulan_sebelum_kedaluwarsa, a.keterangan
-           FROM distributor d LEFT JOIN aturan_retur a ON a.distributor_id = d.id
-          ORDER BY d.kode`
+        `SELECT d.dist_id AS distributor_id,
+                d.dist_id AS kode_distributor,
+                d.nama_samaran AS nama_distributor,
+                d.aturan_retur_bulan AS bulan_sebelum_kedaluwarsa,
+                d.keterangan_retur AS keterangan
+           FROM distributor d
+          WHERE d.is_active = true
+          ORDER BY d.dist_id`
       );
     },
     async ambilAturanRetur(distributorId) {
-      const rows = await q('SELECT * FROM aturan_retur WHERE distributor_id = $1', [distributorId]);
+      const rows = await q(
+        `SELECT dist_id AS distributor_id,
+                aturan_retur_bulan AS bulan_sebelum_kedaluwarsa,
+                keterangan_retur AS keterangan
+           FROM distributor
+          WHERE dist_id = $1`,
+        [distributorId]
+      );
       return rows[0] || null;
     },
     async simpanAturanRetur(distributorId, { bulan_sebelum_kedaluwarsa, keterangan }) {
       const rows = await q(
-        `INSERT INTO aturan_retur (distributor_id, bulan_sebelum_kedaluwarsa, keterangan)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (distributor_id) DO UPDATE
-           SET bulan_sebelum_kedaluwarsa = EXCLUDED.bulan_sebelum_kedaluwarsa,
-               keterangan = EXCLUDED.keterangan, updated_at = NOW()
-         RETURNING *`,
+        `UPDATE distributor
+            SET aturan_retur_bulan = $2,
+                keterangan_retur = $3,
+                updated_at = NOW()
+          WHERE dist_id = $1
+          RETURNING dist_id AS distributor_id,
+                    aturan_retur_bulan AS bulan_sebelum_kedaluwarsa,
+                    keterangan_retur AS keterangan`,
         [distributorId, bulan_sebelum_kedaluwarsa, keterangan ?? null]
       );
       return rows[0];
     },
+
+    // ---- Batch Stok ----
     async ambilBatch(id, { kunci } = {}) {
-      // FOR UPDATE OF b: kunci baris batch saja selama transaksi penyesuaian.
-      const rows = await q(`${SELECT_BATCH} WHERE b.id = $1 ${kunci ? 'FOR UPDATE OF b' : ''}`, [id]);
+      const rows = await q(`${SELECT_BATCH_TUNGGAL} WHERE b.batch_id = $1 ${kunci ? 'FOR UPDATE OF b' : ''}`, [id]);
       return rows[0] || null;
     },
     async daftarBatch({ distributor_id, ids, hanya_aktif } = {}) {
@@ -85,75 +286,181 @@ function buatRepo(exec, pool) {
       const params = [];
       if (distributor_id !== undefined) {
         params.push(distributor_id);
-        where.push(`b.distributor_id = ${p(params.length)}`);
+        where.push(`COALESCE(b.dist_id, o.dist_id) = ${p(params.length)}`);
       }
       if (ids) {
         params.push(ids);
-        where.push(`b.id = ANY(${p(params.length)}::varchar[])`);
+        where.push(`b.batch_id = ANY(${p(params.length)}::varchar[])`);
       }
-      if (hanya_aktif) where.push(`b.jumlah_saat_ini > 0 AND b.status_retur NOT IN ('sudah_diretur','dibuang')`);
-      return q(`${SELECT_BATCH} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY b.id`, params);
+      if (hanya_aktif) {
+        where.push(`b.sisa_akhir > 0 AND b.status_retur NOT IN ('sudah_diretur','dibuang')`);
+      }
+      return q(`${SELECT_BATCH_DAFTAR} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY b.batch_id`, params);
+    },
+    async buatBanyakBatch(barisList, userId = null) {
+      const hasil = [];
+      for (const b of barisList) {
+        const obatIdInt = typeof b.obat_id === 'string' && /^OBT\d+$/i.test(b.obat_id)
+          ? Number(b.obat_id.slice(3))
+          : Number(b.obat_id);
+        const rows = await q(
+          `INSERT INTO batch_stok (
+             batch_id, obat_id, dist_id, tgl_masuk, no_batch, exp,
+             qty_masuk, harga, qty_keluar_total, sisa_akhir, status_aktif,
+             nilai_total, batas_retur, status_retur, skor_risiko, status_risiko,
+             keterangan, prioritas_jual, created_by
+           ) VALUES (
+             $1, $2, $3, $4, $5, $6,
+             $7, $8, 0, $9, true,
+             $10, $11, $12, $13, $14,
+             $15, false, $16
+           ) RETURNING batch_id AS id`,
+          [
+            b.id,
+            obatIdInt,
+            b.distributor_id,
+            b.tanggal_masuk,
+            b.nomor_batch,
+            b.tanggal_kedaluwarsa,
+            b.jumlah_awal,
+            b.harga_beli_satuan,
+            b.jumlah_saat_ini,
+            b.nilai_total,
+            b.batas_retur ?? null,
+            b.status_retur,
+            b.skor_risiko ?? null,
+            b.status_risiko ?? 'belum_tersedia',
+            b.keterangan ?? null,
+            userId ?? null,
+          ]
+        );
+        hasil.push(rows[0]);
+      }
+      return hasil;
     },
     async perbaruiBatch(id, field) {
-      const entri = Object.entries(field).filter(([k]) => KOLOM_BATCH_BOLEH_DIUBAH.has(k));
+      const entri = Object.entries(field)
+        .filter(([k]) => Object.prototype.hasOwnProperty.call(PETA_KOLOM_BATCH, k))
+        .map(([k, v]) => [PETA_KOLOM_BATCH[k], v]);
       if (!entri.length) return;
-      const set = entri.map(([k], i) => `${k} = ${p(i + 2)}`).join(', ');
-      await q(`UPDATE batch SET ${set}, updated_at = NOW() WHERE id = $1`, [id, ...entri.map(([, v]) => v)]);
+
+      // Sinkronkan status_aktif secara otomatis bila stok atau status_retur terminal berubah
+      const punyaStatusAktif = entri.some(([k]) => k === 'status_aktif');
+      if (!punyaStatusAktif) {
+        const terminal = field.status_retur === 'sudah_diretur' || field.status_retur === 'dibuang';
+        if (terminal || (field.jumlah_saat_ini !== undefined && Number(field.jumlah_saat_ini) <= 0)) {
+          entri.push(['status_aktif', false]);
+        } else if (field.jumlah_saat_ini !== undefined && Number(field.jumlah_saat_ini) > 0) {
+          entri.push(['status_aktif', true]);
+        }
+      }
+
+      const set = entri.map(([col], i) => `${col} = ${p(i + 2)}`).join(', ');
+      await q(`UPDATE batch_stok SET ${set}, updated_at = NOW() WHERE batch_id = $1`, [id, ...entri.map(([, v]) => v)]);
     },
+
+    // ---- Penyesuaian Stok ----
     async catatPenyesuaian(log) {
       const rows = await q(
         `INSERT INTO penyesuaian_stok (batch_id, jumlah_sebelum, jumlah_sesudah, selisih, alasan, user_id, jenis)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-        [log.batch_id, log.jumlah_sebelum, log.jumlah_sesudah, log.selisih, log.alasan, log.user_id, log.jenis || 'opname']
+        [log.batch_id, log.jumlah_sebelum, log.jumlah_sesudah, log.selisih, log.alasan, log.user_id ?? null, log.jenis || 'opname']
       );
       return rows[0];
     },
     async daftarPenyesuaian(batchId) {
       return q(
-        `SELECT pz.id, pz.created_at AS tanggal, pz.jumlah_sebelum, pz.jumlah_sesudah, pz.selisih, pz.alasan,
-                u.nama AS petugas
-           FROM penyesuaian_stok pz LEFT JOIN pengguna u ON u.id = pz.user_id
-          WHERE pz.batch_id = $1 ORDER BY pz.created_at DESC, pz.id DESC`,
+        `SELECT pz.id, pz.batch_id, pz.created_at AS tanggal, pz.jumlah_sebelum, pz.jumlah_sesudah,
+                pz.selisih, pz.alasan, pz.jenis, u.nama AS petugas
+           FROM penyesuaian_stok pz
+           LEFT JOIN pengguna u ON u.id = pz.user_id
+          WHERE pz.batch_id = $1
+          ORDER BY pz.created_at DESC, pz.id DESC`,
         [batchId]
       );
     },
-    // Butuh migration draft 010 (tabel retur_batch & pembuangan_batch).
+    async daftarSemuaPenyesuaian({ limit = 200 } = {}) {
+      return q(
+        `SELECT pz.id, pz.batch_id, pz.created_at AS tanggal, pz.jumlah_sebelum, pz.jumlah_sesudah,
+                pz.selisih, pz.alasan, pz.jenis,
+                o.nama_obat, b.no_batch AS nomor_batch,
+                COALESCE(u.nama, 'Petugas Apotek') AS petugas
+           FROM penyesuaian_stok pz
+           JOIN batch_stok b ON b.batch_id = pz.batch_id
+           JOIN obat o ON o.obat_id = b.obat_id
+           LEFT JOIN pengguna u ON u.id = pz.user_id
+          ORDER BY pz.created_at DESC, pz.id DESC
+          LIMIT $1`,
+        [Number(limit) || 200]
+      );
+    },
+
+    // ---- Retur (tabel `retur` Supabase) & Pembuangan ----
     async catatRetur(rec) {
       const rows = await q(
-        `INSERT INTO retur_batch (batch_id, distributor_id, jumlah_diretur, nilai_retur, catatan, penyesuaian_id, user_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-        [rec.batch_id, rec.distributor_id, rec.jumlah_diretur, rec.nilai_retur, rec.catatan, rec.penyesuaian_id ?? null, rec.user_id]
+        `INSERT INTO retur (
+           tanggal_retur, batch_id, jumlah, batas_retur_bulan,
+           dist_id, nilai_retur, catatan, penyesuaian_id, user_id
+         ) VALUES (
+           CURRENT_DATE, $1, $2,
+           COALESCE((SELECT aturan_retur_bulan FROM distributor WHERE dist_id = $3), 0),
+           $3, $4, $5, $6, $7
+         )
+         RETURNING retur_id AS id, batch_id, dist_id AS distributor_id, jumlah AS jumlah_diretur,
+                   nilai_retur, catatan, penyesuaian_id, user_id, created_at`,
+        [
+          rec.batch_id,
+          rec.jumlah_diretur,
+          rec.distributor_id,
+          rec.nilai_retur,
+          rec.catatan ?? null,
+          rec.penyesuaian_id ?? null,
+          rec.user_id ?? null,
+        ]
       );
       return rows[0];
     },
     async daftarRetur() {
       return q(
-        `SELECT r.id, r.batch_id, r.jumlah_diretur, r.nilai_retur, r.catatan, r.created_at AS tanggal,
-                o.nama_obat, b.nomor_batch, d.nama AS nama_distributor, u.nama AS petugas
-           FROM retur_batch r
-           JOIN batch b ON b.id = r.batch_id JOIN obat o ON o.id = b.obat_id
-           JOIN distributor d ON d.id = r.distributor_id LEFT JOIN pengguna u ON u.id = r.user_id
-          ORDER BY r.created_at DESC, r.id DESC`
+        `SELECT r.retur_id AS id,
+                r.batch_id,
+                r.jumlah AS jumlah_diretur,
+                COALESCE(r.nilai_retur, r.jumlah * b.harga) AS nilai_retur,
+                COALESCE(r.catatan, 'Pengembalian batch ke distributor') AS catatan,
+                COALESCE(r.created_at, r.tanggal_retur::timestamptz) AS tanggal,
+                o.nama_obat,
+                b.no_batch AS nomor_batch,
+                d.nama_samaran AS nama_distributor,
+                COALESCE(u.nama, 'Petugas Apotek') AS petugas
+           FROM retur r
+           JOIN batch_stok b ON b.batch_id = r.batch_id
+           JOIN obat o ON o.obat_id = b.obat_id
+           JOIN distributor d ON d.dist_id = COALESCE(r.dist_id, b.dist_id, o.dist_id)
+           LEFT JOIN pengguna u ON u.id = r.user_id
+          ORDER BY COALESCE(r.created_at, r.tanggal_retur::timestamptz) DESC, r.retur_id DESC`
       );
     },
     async catatPembuangan(rec) {
       const rows = await q(
         `INSERT INTO pembuangan_batch (batch_id, jumlah_dibuang, nilai_dibuang, alasan, penyesuaian_id, user_id)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [rec.batch_id, rec.jumlah_dibuang, rec.nilai_dibuang, rec.alasan, rec.penyesuaian_id ?? null, rec.user_id]
+        [rec.batch_id, rec.jumlah_dibuang, rec.nilai_dibuang, rec.alasan, rec.penyesuaian_id ?? null, rec.user_id ?? null]
       );
       return rows[0];
     },
     async daftarPembuangan() {
       return q(
         `SELECT r.id, r.batch_id, r.jumlah_dibuang, r.nilai_dibuang, r.alasan, r.created_at AS tanggal,
-                o.nama_obat, b.nomor_batch, u.nama AS petugas
+                o.nama_obat, b.no_batch AS nomor_batch, COALESCE(u.nama, 'Petugas Apotek') AS petugas
            FROM pembuangan_batch r
-           JOIN batch b ON b.id = r.batch_id JOIN obat o ON o.id = b.obat_id
+           JOIN batch_stok b ON b.batch_id = r.batch_id
+           JOIN obat o ON o.obat_id = b.obat_id
            LEFT JOIN pengguna u ON u.id = r.user_id
           ORDER BY r.created_at DESC, r.id DESC`
       );
     },
+
+    // ---- Riwayat Inferensi ----
     async catatInferensi(rec) {
       await q(
         `INSERT INTO riwayat_inferensi (batch_id, skor_risiko, status, input_features, response_raw)
@@ -161,19 +468,17 @@ function buatRepo(exec, pool) {
         [rec.batch_id, rec.skor_risiko, rec.status, JSON.stringify(rec.input_features ?? null), JSON.stringify(rec.response_raw ?? null)]
       );
     },
-    /**
-     * Hasilkan satu atau beberapa ID VARCHAR inkremen dari ID terakhir di DB.
-     * Wajib dipanggil di dalam `repo.transaksi(...)` bersama INSERT agar advisory lock
-     * bertahan hingga COMMIT dan mencegah race condition.
-     */
+
+    // ---- Generator ID VARCHAR Atomik ----
     async buatDaftarIdBerikutnya(entitas, jumlah = 1) {
       const spek = spesifikasiId(entitas);
+      const target = TABEL_ID_SUPABASE[entitas];
       idBerikutnyaDariMaks(entitas, 0, jumlah);
       await q('SELECT pg_advisory_xact_lock(hashtext($1))', [`id_seq:${spek.tabel}`]);
       const rows = await q(
-        `SELECT COALESCE(MAX(CAST(SUBSTRING(id FROM $1) AS INTEGER)), 0) AS maks
-           FROM ${spek.tabel}
-          WHERE id ~ $2`,
+        `SELECT COALESCE(MAX(CAST(SUBSTRING(${target.kolom} FROM $1) AS INTEGER)), 0) AS maks
+           FROM ${target.tabel}
+          WHERE ${target.kolom} ~ $2`,
         [spek.sqlTangkap, spek.sqlCocok]
       );
       return idBerikutnyaDariMaks(entitas, Number((rows[0] && rows[0].maks) || 0), jumlah);
@@ -182,8 +487,10 @@ function buatRepo(exec, pool) {
       const [id] = await repo.buatDaftarIdBerikutnya(entitas, 1);
       return id;
     },
+
+    // ---- Transaksi ----
     async transaksi(fn) {
-      if (!pool) return fn(repo); // sudah berada di dalam transaksi
+      if (!pool) return fn(repo);
       const client = await pool.connect();
       try {
         await client.query('BEGIN');

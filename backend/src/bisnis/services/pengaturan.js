@@ -110,7 +110,22 @@ function buatLayananPengaturan(ctx) {
     };
   }
 
-  return { ambil, ubah, daftarAturanRetur, ubahAturanRetur };
+  async function ambilJson(kunci, fallback = null) {
+    const mentah = await repo.ambilPengaturan();
+    if (!mentah[kunci]) return fallback;
+    try {
+      return JSON.parse(mentah[kunci]);
+    } catch {
+      return fallback;
+    }
+  }
+
+  async function simpanJson(kunci, nilai) {
+    await repo.simpanPengaturan({ [kunci]: JSON.stringify(nilai) });
+    return nilai;
+  }
+
+  return { ambil, ubah, daftarAturanRetur, ubahAturanRetur, ambilJson, simpanJson };
 }
 
 module.exports = { buatLayananPengaturan };
