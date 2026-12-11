@@ -65,14 +65,14 @@ test('distributor tanpa aturan memakai default 6 bulan', () => {
 });
 
 test('label risiko dari ambang', () => {
-  assert.equal(risiko.labelDariSkor(0.75, K), 'tinggi');
-  assert.equal(risiko.labelDariSkor(0.7499, K), 'sedang');
-  assert.equal(risiko.labelDariSkor(0.5, K), 'sedang');
-  assert.equal(risiko.labelDariSkor(0.1, K), 'rendah');
+  assert.equal(risiko.labelDariSkor(0.7, K), 'tinggi');
+  assert.equal(risiko.labelDariSkor(0.6999, K), 'sedang');
+  assert.equal(risiko.labelDariSkor(0.4, K), 'sedang');
+  assert.equal(risiko.labelDariSkor(0.39, K), 'rendah');
   assert.equal(risiko.labelDariSkor(null, K), 'belum_tersedia');
   const K2 = buatKonfigurasi({ risiko: { ambangTinggi: 0.9 } });
   assert.equal(risiko.labelDariSkor(0.8, K2), 'sedang');
-  assert.equal(K2.risiko.ambangSedang, 0.5); // override sebagian tidak menghapus nilai lain
+  assert.equal(K2.risiko.ambangSedang, 0.4); // override sebagian tidak menghapus nilai lain
 });
 
 test('respons prediksi: skor di luar 0..1 ditolak, kategori model dipakai bila valid', () => {
@@ -85,7 +85,7 @@ test('respons prediksi: skor di luar 0..1 ditolak, kategori model dipakai bila v
 
 test('fitur model sesuai contoh kontrak §9.1', () => {
   const f = risiko.bangunFiturModel(
-    { id: 102, distributor_id: 3, jumlah_awal: 50, jumlah_saat_ini: 50, harga_beli_satuan: '42000.00', tanggal_kedaluwarsa: '2027-10-14', batas_retur: '2027-04-14' },
+    { id: 'B00102', distributor_id: 'D03', jumlah_awal: 50, jumlah_saat_ini: 50, harga_beli_satuan: '42000.00', tanggal_kedaluwarsa: '2027-10-14', batas_retur: '2027-04-14' },
     { tanggalAcuan: '2026-10-31', aturanReturBulan: 6 }
   );
   assert.deepEqual(Object.keys(f).sort(), [

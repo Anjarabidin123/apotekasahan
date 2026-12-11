@@ -1,9 +1,18 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const express = require('express');
 const { GalatBisnis } = require('../lib/galat');
 const tgl = require('../lib/tanggal');
 const { buatSkema } = require('./skema');
+
+function cocokRahasia(diterima, diharapkan) {
+  if (typeof diterima !== 'string' || typeof diharapkan !== 'string' || !diharapkan) return false;
+  const a = Buffer.from(diterima, 'utf8');
+  const b = Buffer.from(diharapkan, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 /**
  * Router Express untuk endpoint milik logika bisnis. Router ini TIDAK membuat
@@ -42,9 +51,27 @@ function validasi(skema, nilai) {
   return value;
 }
 
-function buatRouterBisnis({ bisnis, auth = {} } = {}) {
+function buatRouterBisnis({ bisnis, auth = {}, cronSecret } = {}) {
   if (!bisnis) throw new Error('bisnis wajib diisi');
   const { wajibLogin, wajibAdmin } = { ...authDefault, ...auth };
+  const rahasiaCron = typeof cronSecret === 'string' ? cronSecret.trim() : '';
+  function wajibCron(req, res, next) {
+    if (!rahasiaCron) {
+      return res.status(503).json({
+        sukses: false,
+        pesan: 'Endpoint cron belum dikonfigurasi (CRON_SECRET kosong)',
+        error_kode: 'CRON_TIDAK_AKTIF',
+      });
+    }
+    if (!cocokRahasia(req.get('X-Cron-Secret'), rahasiaCron)) {
+      return res.status(401).json({
+        sukses: false,
+        pesan: 'Token cron tidak valid',
+        error_kode: 'AUTH_REQUIRED',
+      });
+    }
+    return next();
+  }
   const skema = buatSkema(bisnis.konfigurasi);
   const r = express.Router();
   const h = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
@@ -73,6 +100,36 @@ function buatRouterBisnis({ bisnis, auth = {} } = {}) {
     return ok(res, `Aturan retur berhasil diperbarui. ${hasil.total_batch_terdampak} batch terkait telah dihitung ulang batas returnya.`, hasil);
   }));
 
+  // ---- Pengaturan sekunder (Profil Apotek, Kategori, SOP -> JSON di tabel pengaturan) ----
+  r.get('/pengaturan/profil', wajibLogin, h(async (_req, res) =>
+    ok(res, 'Profil apotek berhasil dimuat', await bisnis.pengaturan.ambilJson('profil_apotek', null))));
+  r.put('/pengaturan/profil', wajibAdmin, h(async (req, res) => {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      throw new GalatBisnis(400, 'ERR_VALIDASI', 'Data profil harus berupa objek');
+    }
+    return ok(res, 'Profil apotek berhasil diperbarui', await bisnis.pengaturan.simpanJson('profil_apotek', req.body));
+  }));
+
+  r.get('/pengaturan/kategori', wajibLogin, h(async (_req, res) =>
+    ok(res, 'Daftar kategori obat berhasil dimuat', await bisnis.pengaturan.ambilJson('kategori_list', null))));
+  r.put('/pengaturan/kategori', wajibAdmin, h(async (req, res) => {
+    const list = Array.isArray(req.body) ? req.body : req.body && req.body.items;
+    if (!Array.isArray(list)) {
+      throw new GalatBisnis(400, 'ERR_VALIDASI', 'Daftar kategori harus berupa array');
+    }
+    return ok(res, 'Daftar kategori obat berhasil disimpan', await bisnis.pengaturan.simpanJson('kategori_list', list));
+  }));
+
+  r.get('/pengaturan/sop', wajibLogin, h(async (_req, res) =>
+    ok(res, 'Langkah SOP berhasil dimuat', await bisnis.pengaturan.ambilJson('sop_steps', null))));
+  r.put('/pengaturan/sop', wajibAdmin, h(async (req, res) => {
+    const steps = Array.isArray(req.body) ? req.body : req.body && req.body.items;
+    if (!Array.isArray(steps)) {
+      throw new GalatBisnis(400, 'ERR_VALIDASI', 'Daftar SOP harus berupa array');
+    }
+    return ok(res, 'Langkah SOP berhasil disimpan', await bisnis.pengaturan.simpanJson('sop_steps', steps));
+  }));
+
   // ---- Pengingat ----
   r.get('/pengingat', wajibLogin, h(async (req, res) => {
     const q = validasi(skema.queryPengingat, req.query);
@@ -83,9 +140,41 @@ function buatRouterBisnis({ bisnis, auth = {} } = {}) {
     ok(res, 'Notifikasi berhasil diambil', await bisnis.laporan.notifikasi())));
 
   // ---- Penyesuaian stok ----
+  r.get('/penyesuaian-stok', wajibLogin, h(async (req, res) => {
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200));
+    return ok(res, 'Riwayat penyesuaian stok berhasil dimuat', await bisnis.penyesuaian.daftarSemua({ limit }));
+  }));
+
   r.post('/penyesuaian-stok', wajibLogin, h(async (req, res) => {
     const body = validasi(skema.penyesuaian, req.body || {});
     return ok(res, 'Stok berhasil disesuaikan', await bisnis.penyesuaian.sesuaikan(body, req.user));
+  }));
+
+  r.post('/penyesuaian-stok/massal', wajibLogin, h(async (req, res) => {
+    const body = validasi(skema.penyesuaianMassal, req.body || {});
+    const hasil = await bisnis.penyesuaian.sesuaikanMassal(body, req.user);
+    return ok(res, `${hasil.jumlah_berhasil} dari ${hasil.total_baris} baris berhasil disesuaikan`, hasil);
+  }));
+
+  // ---- Retur, pembuangan, prioritas jual (triage #7-#9) ----
+  r.post('/retur', wajibLogin, h(async (req, res) => {
+    const body = validasi(skema.retur, req.body || {});
+    const hasil = await bisnis.tindakanStok.catatRetur(body, req.user);
+    return ok(res, `${hasil.jumlah_diproses} batch berhasil dicatat returnya`, hasil, {}, 201);
+  }));
+  r.get('/retur', wajibLogin, h(async (req, res) => ok(res, 'Riwayat retur berhasil dimuat', await bisnis.tindakanStok.riwayatRetur())));
+
+  r.post(['/batches/:id/buang', '/batch/:id/buang'], wajibLogin, h(async (req, res) => {
+    const { id } = validasi(skema.paramId, req.params);
+    const body = validasi(skema.buang, req.body || {});
+    return ok(res, 'Pembuangan batch berhasil dicatat', await bisnis.tindakanStok.catatDibuang(id, body, req.user), {}, 201);
+  }));
+  r.get('/pembuangan', wajibLogin, h(async (req, res) => ok(res, 'Riwayat pembuangan berhasil dimuat', await bisnis.tindakanStok.riwayatPembuangan())));
+
+  r.patch(['/batches/:id/prioritas-jual', '/batch/:id/prioritas-jual'], wajibLogin, h(async (req, res) => {
+    const { id } = validasi(skema.paramId, req.params);
+    const body = validasi(skema.prioritasJual, req.body || {});
+    return ok(res, 'Batch ditandai prioritas jual', await bisnis.tindakanStok.tandaiPrioritasJual(id, body, req.user));
   }));
 
   r.get('/batches/:id/penyesuaian', wajibLogin, h(async (req, res) => {
@@ -105,6 +194,24 @@ function buatRouterBisnis({ bisnis, auth = {} } = {}) {
     return ok(res, 'Detail batch berhasil dimuat', await bisnis.laporan.detailBatch(id));
   }));
 
+  // ---- Kalender (openapi: /kalender/milestones, /kalender/export.ics; docs/03 §10.2: /kalender/ekspor-ics) ----
+  r.get('/kalender/milestones', wajibLogin, h(async (req, res) => {
+    const { rentang, items } = await bisnis.laporan.milestoneBulanan(req.query);
+    return res.json({ sukses: true, pesan: 'Daftar tenggat kalender berhasil dimuat', bulan: rentang.bulan, tahun: rentang.tahun, total_kejadian: items.length, data: items });
+  }));
+
+  r.get(['/kalender/export.ics', '/kalender/ekspor-ics'], wajibLogin, h(async (req, res) => {
+    const { rentang, teks } = await bisnis.laporan.kalenderIcs(req.query);
+    res.set('Content-Type', 'text/calendar; charset=utf-8');
+    res.set('Content-Disposition', `attachment; filename="simaaf-kalender-${rentang.bulan_awal}${rentang.bulan_awal === rentang.bulan_akhir ? '' : `_${rentang.bulan_akhir}`}.ics"`);
+    return res.send(teks);
+  }));
+
+  r.get('/kalender/hari-libur', wajibLogin, h(async (req, res) => {
+    const { daftar, tahun, lengkap } = bisnis.laporan.hariLibur(req.query.tahun);
+    return ok(res, 'Hari libur nasional berhasil dimuat', daftar, { meta: { tahun, data_tersedia: lengkap } });
+  }));
+
   // ---- Dashboard ----
   r.get('/dashboard/ringkasan', wajibAdmin, h(async (req, res) =>
     ok(res, 'Ringkasan dashboard berhasil dimuat', await bisnis.laporan.ringkasanDashboard())));
@@ -114,6 +221,15 @@ function buatRouterBisnis({ bisnis, auth = {} } = {}) {
     const body = validasi(skema.hitungUlangSkor, req.body || {});
     const hasil = await bisnis.risiko.hitungUlang({ ids: body.batch_ids, hanyaBelumTersedia: body.hanya_belum_tersedia });
     return ok(res, `${hasil.sukses} skor berhasil dihitung, ${hasil.fallback} masih belum tersedia`, hasil);
+  }));
+
+  // ---- Pemicu cron eksternal (GitHub Actions / Render Cron) untuk pembaruan malam ----
+  r.post('/risiko/hitung-ulang-malam', wajibCron, h(async (_req, res) => {
+    const hasil = await bisnis.risiko.jalankanPembaruanMalam({ pemicu: 'cron_http' });
+    if (hasil.dilewati) {
+      return ok(res, 'Pembaruan risiko malam sedang berjalan, permintaan dilewati', hasil);
+    }
+    return ok(res, `Pembaruan risiko malam selesai: ${hasil.sukses} skor berhasil diperbarui, ${hasil.fallback} dipertahankan/fallback`, hasil);
   }));
 
   // Error handler khusus router ini, format docs/03 §1.2 C

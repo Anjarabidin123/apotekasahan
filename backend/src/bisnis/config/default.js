@@ -31,8 +31,8 @@ const KONFIGURASI_DEFAULT = Object.freeze({
 
   risiko: Object.freeze({
     // [A-06] Ambang label risiko dari skor 0..1. Perlu kalibrasi Fachri/Umar.
-    ambangTinggi: 0.75,
-    ambangSedang: 0.5,
+    ambangTinggi: 0.7,
+    ambangSedang: 0.4,
     // [A-07] 'model' = pakai kategori_risiko dari FastAPI bila ada & valid,
     // jatuh ke ambang di atas kalau tidak ada. 'ambang' = selalu pakai ambang backend.
     sumberLabel: 'model',
@@ -41,15 +41,28 @@ const KONFIGURASI_DEFAULT = Object.freeze({
     saatGagal: 'kosongkan',
     // [A-09] Fitur model dihitung relatif ke tanggal acuan, jadi skor dihitung
     // ulang saat tanggal acuan / aturan retur berubah.
-    hitungUlangSaatTanggalAcuanBerubah: true,
+    hitungUlangSaatTanggalAcuanBerubah: false,
     hitungUlangSaatAturanReturBerubah: true,
     paralelMaks: 5,
+    jadwalMalam: Object.freeze({
+      // [A-31] Default false agar tes/dev tidak menembak otomatis; aktifkan via JADWAL_RISIKO_AKTIF=true.
+      aktif: false,
+      jam: '02:00',
+      zonaOffsetMenit: 420, // WIB (UTC+7)
+      // Khusus job malam: pertahankan skor valid lama bila layanan AI sedang down/timeout.
+      saatGagal: 'pertahankan',
+      hanyaBelumTersedia: false,
+    }),
   }),
 
   prediksi: Object.freeze({
     // [A-10] Kontrak docs/03-API-Contract.md §9.1
     path: '/predict-risk',
     timeoutMs: 5000,
+    // [A-16] 'fastapi' = format ai-service/main.py (Fachri); 'kontrak' = docs/03 §9.1.
+    format: 'fastapi',
+    // [A-26] ASUMSI: belum ada sumber data penjualan harian & resep di backend.
+    bawaan: Object.freeze({ rata_rata_penjualan_harian: 0, perlu_resep: false }),
   }),
 
   pengingat: Object.freeze({
@@ -66,6 +79,34 @@ const KONFIGURASI_DEFAULT = Object.freeze({
     berisikoJikaLewatBatas: true,
     topDistributor: 5,
     maksTindakanSegera: 10,
+  }),
+
+  kalender: Object.freeze({
+    // [A-27] Warna penanda per jenis kejadian (nama warna Tailwind di frontend). Contoh kontrak: retur = 'rose'.
+    warna: Object.freeze({ retur: 'rose', exp: 'amber' }),
+    namaKalender: 'SIMAAF Apotek Asahan Farma',
+    // [A-28] ASUMSI: libur nasional 2026 diketik manual dari ingatan, BELUM dicocokkan dengan SKB 3 Menteri.
+    // Cek ulang sebelum demo. Tambah tahun lain dengan menambah kunci baru.
+    hariLibur: Object.freeze({
+      2026: Object.freeze([
+        ['2026-01-01', 'Tahun Baru Masehi'],
+        ['2026-01-16', "Isra Mi'raj Nabi Muhammad SAW"],
+        ['2026-02-17', 'Tahun Baru Imlek'],
+        ['2026-03-19', 'Hari Suci Nyepi'],
+        ['2026-03-21', 'Idul Fitri 1447 H'],
+        ['2026-03-22', 'Idul Fitri 1447 H'],
+        ['2026-04-03', 'Wafat Yesus Kristus'],
+        ['2026-05-01', 'Hari Buruh Internasional'],
+        ['2026-05-14', 'Kenaikan Yesus Kristus'],
+        ['2026-05-27', 'Idul Adha 1447 H'],
+        ['2026-05-31', 'Hari Raya Waisak'],
+        ['2026-06-01', 'Hari Lahir Pancasila'],
+        ['2026-06-16', 'Tahun Baru Islam 1448 H'],
+        ['2026-08-17', 'Hari Kemerdekaan RI'],
+        ['2026-08-25', 'Maulid Nabi Muhammad SAW'],
+        ['2026-12-25', 'Hari Raya Natal'],
+      ]),
+    }),
   }),
 
   penyesuaian: Object.freeze({

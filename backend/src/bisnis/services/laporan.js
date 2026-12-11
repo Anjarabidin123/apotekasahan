@@ -4,6 +4,7 @@ const { galat } = require('../lib/galat');
 const inventori = require('../domain/inventori');
 const pengingat = require('../domain/pengingat');
 const tenggat = require('../domain/tenggat');
+const kalender = require('../domain/kalender');
 
 /**
  * Pengingat, tabel inventori, detail batch, dan dashboard.
@@ -58,7 +59,22 @@ function buatLayananLaporan(ctx) {
     return tenggat.daftarTenggatPerTanggal(batches, opsi, pengaturan, konfigurasi);
   }
 
-  return { daftarPengingat, notifikasi, tabelInventori, detailBatch, ringkasanDashboard, daftarTenggat };
+  async function milestoneBulanan(parameter = {}) {
+    const rentang = kalender.uraiParameterBulan(parameter, (await ctx.pengaturan.ambil()).tanggal_acuan);
+    const hasil = await daftarTenggat({ bulan_awal: rentang.bulan_awal, bulan_akhir: rentang.bulan_akhir });
+    return { rentang, tanggal_acuan: hasil.tanggal_acuan, items: kalender.susunMilestone(hasil, konfigurasi) };
+  }
+
+  async function kalenderIcs(parameter = {}) {
+    const { items, rentang } = await milestoneBulanan(parameter);
+    return { rentang, teks: kalender.buatIcs(items, { namaKalender: konfigurasi.kalender.namaKalender }) };
+  }
+
+  function hariLibur(tahun) {
+    return kalender.daftarHariLibur(tahun, konfigurasi);
+  }
+
+  return { daftarPengingat, notifikasi, tabelInventori, detailBatch, ringkasanDashboard, daftarTenggat, milestoneBulanan, kalenderIcs, hariLibur };
 }
 
 module.exports = { buatLayananLaporan };

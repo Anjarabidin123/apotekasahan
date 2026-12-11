@@ -19,39 +19,39 @@ function dataAwal() {
       { id: 2, nama: 'Karyawan', role: 'karyawan' },
     ],
     distributor: [
-      { id: 1, kode: 'DST-001', nama: 'PBF Satu', telepon: '0811' },
-      { id: 2, kode: 'DST-002', nama: 'PBF Dua' },
-      { id: 3, kode: 'DST-003', nama: 'PBF Konsinyasi' },
-      { id: 4, kode: 'DST-004', nama: 'PBF Tanpa Aturan' },
+      { id: 'D01', kode: 'D01', nama: 'PBF Satu', telepon: '0811' },
+      { id: 'D02', kode: 'D02', nama: 'PBF Dua' },
+      { id: 'D03', kode: 'D03', nama: 'PBF Konsinyasi' },
+      { id: 'D04', kode: 'D04', nama: 'PBF Tanpa Aturan' },
     ],
     aturan_retur: [
-      { id: 1, distributor_id: 1, bulan_sebelum_kedaluwarsa: 6 },
-      { id: 2, distributor_id: 2, bulan_sebelum_kedaluwarsa: 3 },
-      { id: 3, distributor_id: 3, bulan_sebelum_kedaluwarsa: 0 },
+      { id: 1, distributor_id: 'D01', bulan_sebelum_kedaluwarsa: 6 },
+      { id: 2, distributor_id: 'D02', bulan_sebelum_kedaluwarsa: 3 },
+      { id: 3, distributor_id: 'D03', bulan_sebelum_kedaluwarsa: 0 },
     ],
     obat: [
-      { id: 1, kode_obat: 'OBT-001', nama_obat: 'Amoxicillin 500mg', kategori: 'Antibiotik', satuan: 'strip', stok_minimum: 10 },
-      { id: 2, kode_obat: 'OBT-002', nama_obat: 'Paracetamol Sirup', kategori: 'Analgesik', satuan: 'botol', stok_minimum: 5 },
+      { id: 'OBT001', kode_obat: 'OBT001', nama_obat: 'Amoxicillin 500mg', kategori: 'Antibiotik', satuan: 'strip', stok_minimum: 10 },
+      { id: 'OBT002', kode_obat: 'OBT002', nama_obat: 'Paracetamol Sirup', kategori: 'Analgesik', satuan: 'botol', stok_minimum: 5 },
     ],
     batch: [
-      // 1: D2, batas retur 2026-11-15 (15 hari lagi) -> mendesak retur
-      b(1, 1, 2, 'A-MENDESAK', '2027-02-15', 40, 20, '1500.10', 'bisa_diretur'),
-      // 2: D1, batas retur 2026-08-20 -> lewat batas, ED 2027-02-20 (> 90 hari)
-      b(2, 1, 1, 'A-LEWAT', '2027-02-20', 30, 12, '2000.00', 'lewat_batas', 0.9, 'tinggi'),
-      // 3: D3 konsinyasi, ED 2026-11-20 (20 hari) -> dekat ED, tidak pernah di daftar retur
-      b(3, 2, 3, 'P-KONS', '2026-11-20', 10, 8, '18500.00', 'tidak_bisa_diretur'),
-      // 4: D1, batas retur jauh (2027-06-01), stok 3 -> stok menipis (min obat 2 = 5)
-      b(4, 2, 1, 'P-TIPIS', '2027-12-01', 24, 3, '18500.00', 'bisa_diretur', 0.2, 'rendah'),
-      // 5: sudah diretur -> tidak boleh muncul di mana pun
-      b(5, 1, 2, 'A-RETUR', '2026-12-01', 10, 0, '1500.00', 'sudah_diretur'),
-      // 6: D4 tanpa aturan -> default 6 bln, ED 2027-10-01 -> batas 2027-04-01
-      b(6, 1, 4, 'A-DEFAULT', '2027-10-01', 50, 50, '0.10', 'bisa_diretur'),
+      // B00001: D02, batas retur 2026-11-15 (15 hari lagi) -> mendesak retur
+      b('B00001', 'OBT001', 'D02', 'A-MENDESAK', '2027-02-15', 40, 20, '1500.10', 'bisa_diretur'),
+      // B00002: D01, batas retur 2026-08-20 -> lewat batas, ED 2027-02-20 (> 90 hari)
+      b('B00002', 'OBT001', 'D01', 'A-LEWAT', '2027-02-20', 30, 12, '2000.00', 'lewat_batas', 0.9, 'tinggi'),
+      // B00003: D03 konsinyasi, ED 2026-11-20 (20 hari) -> dekat ED, tidak pernah di daftar retur
+      b('B00003', 'OBT002', 'D03', 'P-KONS', '2026-11-20', 10, 8, '18500.00', 'tidak_bisa_diretur'),
+      // B00004: D01, batas retur jauh (2027-06-01), stok 3 -> stok menipis (min obat OBT002 = 5)
+      b('B00004', 'OBT002', 'D01', 'P-TIPIS', '2027-12-01', 24, 3, '18500.00', 'bisa_diretur', 0.2, 'rendah'),
+      // B00005: sudah diretur -> tidak boleh muncul di mana pun
+      b('B00005', 'OBT001', 'D02', 'A-RETUR', '2026-12-01', 10, 0, '1500.00', 'sudah_diretur'),
+      // B00006: D04 tanpa aturan -> default 6 bln, ED 2027-10-01 -> batas 2027-04-01
+      b('B00006', 'OBT001', 'D04', 'A-DEFAULT', '2027-10-01', 50, 50, '0.10', 'bisa_diretur'),
     ],
   };
 }
 
 function b(id, obat_id, distributor_id, nomor_batch, ed, awal, kini, harga, status_retur, skor = null, status_risiko = null) {
-  const bulan = { 1: 6, 2: 3, 3: 0, 4: 6 }[distributor_id];
+  const bulan = { D01: 6, D02: 3, D03: 0, D04: 6 }[distributor_id];
   let batas = null;
   if (bulan > 0) {
     const [y, m, d] = ed.split('-').map(Number);
