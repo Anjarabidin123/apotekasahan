@@ -29,6 +29,23 @@ test('auth: tanpa login 401, karyawan ke pengaturan 403 (TC-AUTH-004)', async ()
   await request(app).get('/api/v1/dashboard/ringkasan').set('X-Peran', 'karyawan').expect(403);
 });
 
+test('GET /dashboard/analitik memerlukan admin dan format bulan YYYY-MM', async () => {
+  const { app } = buatApp();
+  await request(app).get('/api/v1/dashboard/analitik?bulan=2026-11').expect(401);
+  await request(app).get('/api/v1/dashboard/analitik?bulan=2026-13').set('X-Peran', 'admin').expect(400);
+
+  const response = await request(app)
+    .get('/api/v1/dashboard/analitik?bulan=2026-11')
+    .set('X-Peran', 'admin')
+    .expect(200);
+  assert.equal(response.body.data.bulan, '2026-11');
+  assert.equal(response.body.data.nilai_persediaan_aktif, null);
+  assert.equal(response.body.data.nilai_stok_berisiko, 0);
+  assert.equal(typeof response.body.data.jumlah_batch_berisiko, 'number');
+  assert.equal(response.body.data.omzet_penjualan, 0);
+  assert.deepEqual(response.body.data.penjualan_per_kategori, []);
+});
+
 test('GET /pengaturan dan PUT validasi', async () => {
   const { app } = buatApp();
   const g = await request(app).get('/api/v1/pengaturan').set('X-Peran', 'admin').expect(200);

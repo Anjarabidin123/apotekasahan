@@ -606,6 +606,34 @@ Endpoint ini mendukung fitur inti aplikasi: memonitor obat yang mendekati batas 
 }
 ```
 
+### 7.3 Analitik Bulanan
+* **Method & URL:** `GET /api/v1/dashboard/analitik?bulan=YYYY-MM`
+* **Akses:** Admin
+* **Deskripsi:** Mengembalikan empat KPI untuk bulan yang dipilih: nilai persediaan aktif, nilai stok batch berisiko, nilai stok kedaluwarsa yang masih tersisa, dan omzet penjualan. Jumlah batch berisiko disertakan sebagai keterangan pendamping, beserta rincian matriks omzet per kategori.
+* **Perhitungan:** Nilai persediaan aktif menjumlahkan `batch_stok.sisa_akhir × obat.harga_beli_ref` untuk batch aktif. Batch berisiko berarti berstatus risiko tinggi atau lewat batas retur, masih memiliki stok, dan tanggal ED berada di bulan terpilih; nilai risikonya memakai rumus stok tersisa dikali `obat.harga_beli_ref`. Stok kedaluwarsa hanya menghitung batch aktif yang masih memiliki stok, tanggal ED di bulan terpilih, dan batas retur sebelum tanggal ED. Omzet memakai jumlah transaksi dikali `obat.harga_beli_ref`. `penjualan_per_kategori` mengelompokkan omzet transaksi berdasarkan `obat.kategori`, diurutkan dari total tertinggi ke terendah. Nilai uang dikembalikan `null` bila ada harga acuan obat yang belum tersedia, bukan dianggap nol.
+
+**Response 200 OK:**
+```json
+{
+  "sukses": true,
+  "pesan": "Analitik bulanan berhasil dimuat",
+  "data": {
+    "bulan": "2026-11",
+    "nilai_persediaan_aktif": 185420000,
+    "jumlah_batch_berisiko": 5,
+    "nilai_stok_berisiko": 2850000,
+    "nilai_stok_kedaluwarsa": 825000,
+    "omzet_penjualan": 14250000,
+    "penjualan_per_kategori": [
+      { "kategori": "Antibiotik", "total_penjualan": 8000000 },
+      { "kategori": "Analgesik", "total_penjualan": 6250000 }
+    ]
+  }
+}
+```
+
+`bulan` wajib berformat `YYYY-MM`; format bulan tidak valid menghasilkan `400 ERR_VALIDASI`.
+
 ---
 
 ## BAB 8: ENDPOINT PENGATURAN SISTEM (`/api/v1/pengaturan`)

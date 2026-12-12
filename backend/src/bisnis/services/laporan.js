@@ -54,6 +54,23 @@ function buatLayananLaporan(ctx) {
     return inventori.ringkasanDashboard(batches, hasilPengingat, pengaturan, konfigurasi);
   }
 
+  async function ringkasanAnalitikBulanan({ bulan }) {
+    const hasil = await repo.ringkasanAnalitikBulanan({ bulan });
+    const angkaAtauNull = (nilai) => nilai === null || nilai === undefined ? null : Number(nilai);
+    return {
+      bulan,
+      nilai_persediaan_aktif: angkaAtauNull(hasil.nilai_persediaan_aktif),
+      jumlah_batch_berisiko: Number(hasil.jumlah_batch_berisiko ?? 0),
+      nilai_stok_berisiko: angkaAtauNull(hasil.nilai_stok_berisiko),
+      nilai_stok_kedaluwarsa: angkaAtauNull(hasil.nilai_stok_kedaluwarsa),
+      omzet_penjualan: angkaAtauNull(hasil.omzet_penjualan),
+      penjualan_per_kategori: (hasil.penjualan_per_kategori || []).map((item) => ({
+        kategori: item.kategori,
+        total_penjualan: angkaAtauNull(item.total_penjualan),
+      })),
+    };
+  }
+
   async function daftarTenggat(opsi = {}) {
     const { pengaturan, batches } = await muatBatch();
     return tenggat.daftarTenggatPerTanggal(batches, opsi, pengaturan, konfigurasi);
@@ -74,7 +91,7 @@ function buatLayananLaporan(ctx) {
     return kalender.daftarHariLibur(tahun, konfigurasi);
   }
 
-  return { daftarPengingat, notifikasi, tabelInventori, detailBatch, ringkasanDashboard, daftarTenggat, milestoneBulanan, kalenderIcs, hariLibur };
+  return { daftarPengingat, notifikasi, tabelInventori, detailBatch, ringkasanDashboard, ringkasanAnalitikBulanan, daftarTenggat, milestoneBulanan, kalenderIcs, hariLibur };
 }
 
 module.exports = { buatLayananLaporan };
