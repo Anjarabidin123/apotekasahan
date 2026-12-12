@@ -3,7 +3,8 @@ import PrediksiRisiko from './components/PrediksiRisiko';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/layout/Layout';
 import { LoginPage } from './pages/LoginPage';
-import { DashboardPage } from './pages/DashboardPage';
+import { DashboardOldPage } from './pages/DashboardOldPage';
+import { DashboardAnalitikPage } from './pages/DashboardAnalitikPage';
 import { FakturInputPage } from './pages/FakturInputPage';
 import { InventoriBatchPage } from './pages/InventoriBatchPage';
 import { PengingatReturPage } from './pages/PengingatReturPage';
@@ -14,7 +15,10 @@ import { api } from './services/api';
 
 function MainApp() {
   const { user, loading, isAdmin } = useAuth();
-  const [activePage, setActivePage] = useState(() => localStorage.getItem('simaaf_default_page') || 'dashboard');
+  const [activePage, setActivePage] = useState(() => {
+    const savedPage = localStorage.getItem('simaaf_default_page');
+    return savedPage === 'analitik' ? 'dashboard' : (savedPage || 'dashboard');
+  });
   const [pageHistory, setPageHistory] = useState([]);
   const [tanggalAcuan, setTanggalAcuan] = useState('2026-10-31');
   const [urgentReturCount, setUrgentReturCount] = useState(0);
@@ -54,7 +58,7 @@ function MainApp() {
     if (user) {
       refreshBadgeAndSettings();
       // Jika karyawan, arahkan default ke menu inventori atau faktur (bukan dashboard)
-      if (!isAdmin && activePage === 'dashboard') {
+      if (!isAdmin && ['dashboard', 'dashboard-old', 'analitik'].includes(activePage)) {
         setActivePage('inventori');
       }
     } else {
@@ -76,14 +80,17 @@ function MainApp() {
         logoUrl={logoUrl}
         onSuccess={() => {
           setPageHistory([]);
-          setActivePage(localStorage.getItem('simaaf_default_page') || 'dashboard');
+          const savedPage = localStorage.getItem('simaaf_default_page');
+          setActivePage(savedPage === 'analitik' ? 'dashboard' : (savedPage || 'dashboard'));
         }}
       />
     );
   }
 
-  const validPages = ['dashboard', 'faktur', 'inventori', 'pengingat','prediksi-risiko', 'penyesuaian', 'kalender', 'pengaturan'];
-  const currentPage = validPages.includes(activePage) ? activePage : (localStorage.getItem('simaaf_default_page') || 'dashboard');
+  const validPages = ['dashboard', 'dashboard-old', 'faktur', 'inventori', 'pengingat','prediksi-risiko', 'penyesuaian', 'kalender', 'pengaturan'];
+  const savedPage = localStorage.getItem('simaaf_default_page');
+  const fallbackPage = savedPage === 'analitik' ? 'dashboard' : (savedPage || 'dashboard');
+  const currentPage = validPages.includes(activePage) ? activePage : fallbackPage;
 
   // Navigasi dengan context data
   const handleSelectBatchForAdjustment = (batch) => {
@@ -118,7 +125,8 @@ function MainApp() {
 
   const getPageTitle = () => {
     switch (activePage) {
-      case 'dashboard': return 'Beranda';
+      case 'dashboard': return 'Dashboard';
+      case 'dashboard-old': return 'Dashboard Old';
       case 'faktur': return 'Input Faktur';
       case 'inventori': return 'Stok & Batch';
       case 'pengingat': return 'Pengingat Retur';
@@ -142,8 +150,15 @@ function MainApp() {
       dataVersion={dataVersion}
       logoUrl={logoUrl}
     >
-      {currentPage === 'dashboard' && (
-        <DashboardPage
+      {currentPage === 'dashboard' && isAdmin && (
+        <DashboardAnalitikPage
+          onNavigateToOldDashboard={() => handleNavigateMenu('dashboard-old')}
+        />
+      )}
+
+      {currentPage === 'dashboard-old' && isAdmin && (
+        <DashboardOldPage
+          onNavigateToAnalytics={() => handleNavigateMenu('dashboard')}
           onNavigateToPengingat={(q) => handleNavigateMenu('pengingat', q)}
           onNavigateToInventori={(q) => handleNavigateMenu('inventori', q)}
           onNavigateToFaktur={() => handleNavigateMenu('faktur')}

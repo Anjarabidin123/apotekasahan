@@ -18,16 +18,18 @@ import {
   CheckCircle2,
   Download,
   Search,
-  Settings
+  Settings,
+  BarChart3
 } from 'lucide-react';
 
-export function DashboardPage({
+export function DashboardOldPage({
   onNavigateToPengingat,
   onNavigateToInventori,
   onNavigateToFaktur,
   onNavigateToKalender,
   onNavigateToPenyesuaian,
   onNavigateToPengaturan,
+  onNavigateToAnalytics,
   onDataChanged,
   tanggalAcuan
 }) {
@@ -282,6 +284,13 @@ export function DashboardPage({
       icon: Download,
       action: () => handleExportTableCsv(),
       iconStyle: 'bg-teal-50 text-teal-600 border-teal-200/80'
+    },
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: BarChart3,
+      action: onNavigateToAnalytics,
+      iconStyle: 'bg-sky-50 text-sky-700 border-sky-200/80'
     },
     {
       id: 'kalender',
@@ -613,8 +622,8 @@ export function DashboardPage({
         </button>
       </section>
 
-      {/* Peluncur Cepat 4 Tombol Berwarna Ringkas untuk Mobile */}
-      <div className="grid grid-cols-4 gap-1.5 md:hidden">
+      {/* Peluncur Cepat Menu untuk Mobile */}
+      <div className="grid grid-cols-5 gap-1.5 md:hidden">
         {quickActions.map((item) => {
           const Icon = item.icon;
           return (

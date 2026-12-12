@@ -398,6 +398,11 @@ export function buatLiveApi({ DEFAULT_PROFILE, DEFAULT_KATEGORI, DEFAULT_SOP_STE
       };
     },
 
+    async getDashboardAnalytics(bulan) {
+      const res = await apiRequest('/dashboard/analitik', { query: { bulan } });
+      return res.data;
+    },
+
     // ---- Pengaturan operasional & profil/kategori/SOP ----
     async getSettings() {
       try {
