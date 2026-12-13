@@ -31,6 +31,13 @@ test('analitik stok dan tren penjualan memakai harga obat dan periode yang dipil
         tanggal_kedaluwarsa: '2026-12-15',
         batas_retur: '2026-11-15',
       },
+      {
+        id: 3,
+        obat_id: 1,
+        jumlah_saat_ini: 0,
+        status_aktif: false,
+        status_risiko: null,
+      },
     ],
     transaksi_keluar: [
       { id: 1, batch_id: 1, tanggal: '2026-11-02', jumlah: 3 },
@@ -64,6 +71,10 @@ test('analitik stok dan tren penjualan memakai harga obat dan periode yang dipil
       { bulan: '2026-09', total_penjualan: 0 },
       { bulan: '2026-10', total_penjualan: 0 },
       { bulan: '2026-11', total_penjualan: 8 },
+    ],
+    distribusi_status_risiko: [
+      { status_risiko: 'tinggi', jumlah_batch: 2, persentase: 66.67 },
+      { status_risiko: 'belum_tersedia', jumlah_batch: 1, persentase: 33.33 },
     ],
   });
 });

@@ -299,7 +299,7 @@ function buatRepo(exec, pool) {
     },
     async ringkasanAnalitikBulanan({ bulan }) {
       const parameterBulan = [`${bulan}-01`];
-      const [rows, penjualanPerKategori, penjualan12Bulan] = await Promise.all([
+      const [rows, penjualanPerKategori, penjualan12Bulan, distribusiStatusRisiko] = await Promise.all([
         q(`SELECT
            (SELECT CASE
                      WHEN BOOL_OR(o.harga_beli_ref IS NULL) FILTER (WHERE b.sisa_akhir > 0) THEN NULL
@@ -387,11 +387,25 @@ function buatRepo(exec, pool) {
               ORDER BY bulan.awal_bulan`,
             parameterBulan
         ),
+        q(
+          `WITH hitungan AS (
+                SELECT COALESCE(NULLIF(BTRIM(b.status_risiko), ''), 'belum_tersedia') AS status_risiko,
+                       COUNT(*)::integer AS jumlah_batch
+                  FROM batch_stok b
+                 GROUP BY COALESCE(NULLIF(BTRIM(b.status_risiko), ''), 'belum_tersedia')
+           )
+           SELECT status_risiko,
+                     jumlah_batch,
+                     ROUND(jumlah_batch * 100.0 / NULLIF(SUM(jumlah_batch) OVER (), 0), 2) AS persentase
+                FROM hitungan
+               ORDER BY jumlah_batch DESC, status_risiko ASC`
+        ),
       ]);
       return {
         ...(rows[0] || {}),
         penjualan_per_kategori: penjualanPerKategori,
         penjualan_12_bulan: penjualan12Bulan,
+        distribusi_status_risiko: distribusiStatusRisiko,
       };
     },
     async buatBanyakBatch(barisList, userId = null) {

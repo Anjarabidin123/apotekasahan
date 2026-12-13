@@ -241,6 +241,19 @@ function buatRepoMemori(awal = {}) {
       const omzetPenjualan = penjualan_per_kategori.some((item) => item.total_penjualan === null)
         ? null
         : penjualan_per_kategori.reduce((total, item) => total + item.total_penjualan, 0);
+      const hitunganStatusRisiko = new Map();
+      for (const batch of db.batch) {
+        const status = String(batch.status_risiko || '').trim() || 'belum_tersedia';
+        hitunganStatusRisiko.set(status, (hitunganStatusRisiko.get(status) || 0) + 1);
+      }
+      const totalBatch = db.batch.length;
+      const distribusi_status_risiko = [...hitunganStatusRisiko.entries()]
+        .map(([status_risiko, jumlah_batch]) => ({
+          status_risiko,
+          jumlah_batch,
+          persentase: totalBatch ? Number(((jumlah_batch / totalBatch) * 100).toFixed(2)) : 0,
+        }))
+        .sort((a, b) => b.jumlah_batch - a.jumlah_batch || a.status_risiko.localeCompare(b.status_risiko));
       const penjualan_12_bulan = [];
       for (let offset = 11; offset >= 0; offset -= 1) {
         const tanggalBulan = new Date(Date.UTC(tahun, nomorBulan - 1 - offset, 1));
@@ -268,6 +281,7 @@ function buatRepoMemori(awal = {}) {
         omzet_penjualan: omzetPenjualan,
         penjualan_per_kategori,
         penjualan_12_bulan,
+        distribusi_status_risiko,
       };
     },
     async buatBanyakBatch(barisList, userId = null) {

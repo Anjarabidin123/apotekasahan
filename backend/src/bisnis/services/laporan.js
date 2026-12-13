@@ -72,6 +72,11 @@ function buatLayananLaporan(ctx) {
         bulan: item.bulan,
         total_penjualan: Number(item.total_penjualan ?? 0),
       })),
+      distribusi_status_risiko: (hasil.distribusi_status_risiko || []).map((item) => ({
+        status_risiko: item.status_risiko,
+        jumlah_batch: Number(item.jumlah_batch ?? 0),
+        persentase: Number(item.persentase ?? 0),
+      })),
     };
   }
 

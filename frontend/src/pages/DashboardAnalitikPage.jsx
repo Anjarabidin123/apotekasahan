@@ -81,6 +81,15 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
   const penjualan12Bulan = Array.isArray(data?.penjualan_12_bulan)
     ? data.penjualan_12_bulan
     : [];
+  const distribusiStatusRisiko = Array.isArray(data?.distribusi_status_risiko)
+    ? data.distribusi_status_risiko
+    : [];
+  const labelStatusRisiko = (status) => ({
+    tinggi: 'Risiko Tinggi',
+    sedang: 'Risiko Sedang',
+    rendah: 'Risiko Rendah',
+    belum_tersedia: 'Belum Tersedia',
+  }[status] || status.replace(/_/g, ' '));
 
   return (
     <div className="space-y-3">
@@ -175,6 +184,56 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
               <p className="text-[11px] font-medium text-slate-500">{description}</p>
             </article>
           ))}
+      </section>
+
+      <section aria-label="Persentase status risiko batch" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900">Persentase Status Risiko Batch</h2>
+            <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+              Distribusi status risiko seluruh batch pada data saat ini.
+            </p>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="mt-4 h-10 animate-pulse rounded-lg bg-slate-100" />
+        ) : error ? (
+          <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            Distribusi status risiko tidak dapat dimuat.
+          </p>
+        ) : distribusiStatusRisiko.length === 0 ? (
+          <p className="mt-4 rounded-lg bg-slate-50 px-3 py-3 text-xs font-medium text-slate-500">
+            Belum ada data batch.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-slate-500">
+                  <th scope="col" className="px-3 py-2 font-bold">Status Risiko</th>
+                  <th scope="col" className="px-3 py-2 text-right font-bold">Jumlah Batch</th>
+                  <th scope="col" className="px-3 py-2 text-right font-bold">Persentase</th>
+                </tr>
+              </thead>
+              <tbody>
+                {distribusiStatusRisiko.map((item) => (
+                  <tr key={item.status_risiko} className="border-b border-slate-100 last:border-0">
+                    <th scope="row" className="px-3 py-2.5 text-left font-semibold capitalize text-slate-700">
+                      {labelStatusRisiko(item.status_risiko)}
+                    </th>
+                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-700">
+                      {new Intl.NumberFormat('id-ID').format(item.jumlah_batch)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-extrabold tabular-nums text-slate-900">
+                      {new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.persentase)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section aria-label="Matriks penjualan per kategori" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">

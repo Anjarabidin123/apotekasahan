@@ -857,6 +857,19 @@ const mockApi = {
       bulan: periode,
       total_penjualan,
     }));
+    const hitunganStatusRisiko = new Map();
+    for (const batch of batches) {
+      const status = String(batch.status_risiko || '').trim() || 'belum_tersedia';
+      hitunganStatusRisiko.set(status, (hitunganStatusRisiko.get(status) || 0) + 1);
+    }
+    const totalBatch = batches.length;
+    const distribusi_status_risiko = [...hitunganStatusRisiko.entries()]
+      .map(([status_risiko, jumlah_batch]) => ({
+        status_risiko,
+        jumlah_batch,
+        persentase: totalBatch ? Number(((jumlah_batch / totalBatch) * 100).toFixed(2)) : 0,
+      }))
+      .sort((a, b) => b.jumlah_batch - a.jumlah_batch || a.status_risiko.localeCompare(b.status_risiko));
     const expiredBatches = activeBatches.filter((batch) =>
       Number(batch.jumlah_saat_ini) > 0 &&
       dalamBulan(batch.tanggal_kedaluwarsa) &&
@@ -873,6 +886,7 @@ const mockApi = {
       omzet_penjualan: null,
       penjualan_per_kategori: [],
       penjualan_12_bulan,
+      distribusi_status_risiko,
     };
   },
 

@@ -67,6 +67,11 @@ test('analitik bulanan memakai harga acuan obat untuk nilai stok dan omzet serta
   assert.match(riwayatQuery.t, /SUM\(t\.jumlah\)/);
   assert.match(riwayatQuery.t, /LEFT JOIN total_bulanan USING \(awal_bulan\)/);
   assert.match(riwayatQuery.t, /COALESCE\(total_bulanan\.total_penjualan, 0\)/);
+
+  const statusQuery = pool.log[3];
+  assert.match(statusQuery.t, /COALESCE\(NULLIF\(BTRIM\(b\.status_risiko\), ''\), 'belum_tersedia'\)/);
+  assert.match(statusQuery.t, /COUNT\(\*\)[\s\S]*SUM\(jumlah_batch\) OVER \(\)/);
+  assert.match(statusQuery.t, /ORDER BY jumlah_batch DESC, status_risiko ASC/);
 });
 
 test('transaksi: BEGIN/COMMIT di client yang sama, FOR UPDATE OF b pada ambilBatch, ROLLBACK saat gagal', async () => {

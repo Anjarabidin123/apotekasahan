@@ -47,6 +47,11 @@ test('GET /dashboard/analitik memerlukan admin dan format bulan YYYY-MM', async 
   assert.equal(response.body.data.penjualan_12_bulan.length, 12);
   assert.deepEqual(response.body.data.penjualan_12_bulan[0], { bulan: '2025-12', total_penjualan: 0 });
   assert.deepEqual(response.body.data.penjualan_12_bulan[11], { bulan: '2026-11', total_penjualan: 0 });
+  assert.ok(Array.isArray(response.body.data.distribusi_status_risiko));
+  assert.ok(response.body.data.distribusi_status_risiko.length > 0);
+  const jumlahPersentase = response.body.data.distribusi_status_risiko
+    .reduce((total, item) => total + item.persentase, 0);
+  assert.ok(Math.abs(jumlahPersentase - 100) <= 0.02);
 });
 
 test('GET /pengaturan dan PUT validasi', async () => {
