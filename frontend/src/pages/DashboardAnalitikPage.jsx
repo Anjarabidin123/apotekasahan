@@ -78,6 +78,9 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
   const penjualanKategori = Array.isArray(data?.penjualan_per_kategori)
     ? data.penjualan_per_kategori
     : [];
+  const penjualan12Bulan = Array.isArray(data?.penjualan_12_bulan)
+    ? data.penjualan_12_bulan
+    : [];
 
   return (
     <div className="space-y-3">
@@ -228,6 +231,55 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
                   </td>
                 </tr>
               </tfoot>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section aria-label="Penjualan 12 bulan terakhir" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900">Penjualan 12 Bulan Terakhir</h2>
+            <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+              Jumlah unit terjual per bulan (SUM transaksi_keluar.jumlah), hingga {periode}.
+            </p>
+          </div>
+          <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700">
+            12 bulan
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="mt-4 h-10 animate-pulse rounded-lg bg-slate-100" />
+        ) : error ? (
+          <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            Riwayat penjualan tidak dapat dimuat.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-slate-500">
+                  <th scope="col" className="px-3 py-2 font-bold">Bulan</th>
+                  <th scope="col" className="px-3 py-2 text-right font-bold">Jumlah Terjual</th>
+                </tr>
+              </thead>
+              <tbody>
+                {penjualan12Bulan.map((item) => {
+                  const namaBulan = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' })
+                    .format(new Date(`${item.bulan}-01T00:00:00`));
+                  return (
+                    <tr key={item.bulan} className="border-b border-slate-100 last:border-0">
+                      <th scope="row" className="px-3 py-2.5 text-left font-semibold text-slate-700">
+                        {namaBulan}
+                      </th>
+                      <td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-900">
+                        {new Intl.NumberFormat('id-ID').format(Number(item.total_penjualan || 0))} unit
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
             </table>
           </div>
         )}

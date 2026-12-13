@@ -68,6 +68,10 @@ function buatLayananLaporan(ctx) {
         kategori: item.kategori,
         total_penjualan: angkaAtauNull(item.total_penjualan),
       })),
+      penjualan_12_bulan: (hasil.penjualan_12_bulan || []).map((item) => ({
+        bulan: item.bulan,
+        total_penjualan: Number(item.total_penjualan ?? 0),
+      })),
     };
   }
 

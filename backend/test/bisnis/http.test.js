@@ -44,6 +44,9 @@ test('GET /dashboard/analitik memerlukan admin dan format bulan YYYY-MM', async 
   assert.equal(typeof response.body.data.jumlah_batch_berisiko, 'number');
   assert.equal(response.body.data.omzet_penjualan, 0);
   assert.deepEqual(response.body.data.penjualan_per_kategori, []);
+  assert.equal(response.body.data.penjualan_12_bulan.length, 12);
+  assert.deepEqual(response.body.data.penjualan_12_bulan[0], { bulan: '2025-12', total_penjualan: 0 });
+  assert.deepEqual(response.body.data.penjualan_12_bulan[11], { bulan: '2026-11', total_penjualan: 0 });
 });
 
 test('GET /pengaturan dan PUT validasi', async () => {

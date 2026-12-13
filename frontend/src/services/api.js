@@ -846,6 +846,17 @@ const mockApi = {
       dalamBulan(batch.tanggal_kedaluwarsa) &&
       (batch.status_risiko === 'tinggi' || batch.status_retur === 'lewat_batas')
     );
+    const penjualanPerBulan = new Map();
+    for (let offset = 11; offset >= 0; offset -= 1) {
+      const tanggalBulan = new Date(Date.UTC(tahun, nomorBulan - 1 - offset, 1));
+      const tahunBulan = tanggalBulan.getUTCFullYear();
+      const angkaBulan = String(tanggalBulan.getUTCMonth() + 1).padStart(2, '0');
+      penjualanPerBulan.set(`${tahunBulan}-${angkaBulan}`, 0);
+    }
+    const penjualan_12_bulan = [...penjualanPerBulan.entries()].map(([periode, total_penjualan]) => ({
+      bulan: periode,
+      total_penjualan,
+    }));
     const expiredBatches = activeBatches.filter((batch) =>
       Number(batch.jumlah_saat_ini) > 0 &&
       dalamBulan(batch.tanggal_kedaluwarsa) &&
@@ -861,6 +872,7 @@ const mockApi = {
       nilai_stok_kedaluwarsa: nilaiStok(expiredBatches),
       omzet_penjualan: null,
       penjualan_per_kategori: [],
+      penjualan_12_bulan,
     };
   },
 

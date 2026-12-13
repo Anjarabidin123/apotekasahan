@@ -241,6 +241,25 @@ function buatRepoMemori(awal = {}) {
       const omzetPenjualan = penjualan_per_kategori.some((item) => item.total_penjualan === null)
         ? null
         : penjualan_per_kategori.reduce((total, item) => total + item.total_penjualan, 0);
+      const penjualan_12_bulan = [];
+      for (let offset = 11; offset >= 0; offset -= 1) {
+        const tanggalBulan = new Date(Date.UTC(tahun, nomorBulan - 1 - offset, 1));
+        const tahunBulan = tanggalBulan.getUTCFullYear();
+        const angkaBulan = String(tanggalBulan.getUTCMonth() + 1).padStart(2, '0');
+        const awalBulanRiwayat = `${tahunBulan}-${angkaBulan}-01`;
+        const tanggalBulanBerikutnya = new Date(Date.UTC(tahunBulan, Number(angkaBulan), 1));
+        const akhirBulanRiwayat = `${tanggalBulanBerikutnya.getUTCFullYear()}-${String(tanggalBulanBerikutnya.getUTCMonth() + 1).padStart(2, '0')}-01`;
+        const total_penjualan = (db.transaksi_keluar || [])
+          .filter((transaksi) => {
+            const tanggal = String(transaksi.tanggal || '').slice(0, 10);
+            return tanggal >= awalBulanRiwayat && tanggal < akhirBulanRiwayat;
+          })
+          .reduce((total, transaksi) => total + Number(transaksi.jumlah || 0), 0);
+        penjualan_12_bulan.push({
+          bulan: `${tahunBulan}-${angkaBulan}`,
+          total_penjualan,
+        });
+      }
       return {
         nilai_persediaan_aktif: nilaiStok(aktif),
         jumlah_batch_berisiko: berisiko.length,
@@ -248,6 +267,7 @@ function buatRepoMemori(awal = {}) {
         nilai_stok_kedaluwarsa: nilaiStok(kedaluwarsa),
         omzet_penjualan: omzetPenjualan,
         penjualan_per_kategori,
+        penjualan_12_bulan,
       };
     },
     async buatBanyakBatch(barisList, userId = null) {

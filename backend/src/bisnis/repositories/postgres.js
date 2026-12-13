@@ -299,7 +299,7 @@ function buatRepo(exec, pool) {
     },
     async ringkasanAnalitikBulanan({ bulan }) {
       const parameterBulan = [`${bulan}-01`];
-      const [rows, penjualanPerKategori] = await Promise.all([
+      const [rows, penjualanPerKategori, penjualan12Bulan] = await Promise.all([
         q(`SELECT
            (SELECT CASE
                      WHEN BOOL_OR(o.harga_beli_ref IS NULL) FILTER (WHERE b.sisa_akhir > 0) THEN NULL
@@ -364,8 +364,35 @@ function buatRepo(exec, pool) {
             ORDER BY total_penjualan DESC NULLS LAST, kategori ASC`,
           parameterBulan
         ),
+        q(
+            `WITH bulan AS (
+               SELECT generate_series(
+                        ($1::date - INTERVAL '11 months')::date,
+                        $1::date,
+                        INTERVAL '1 month'
+                      )::date AS awal_bulan
+             ),
+             total_bulanan AS (
+               SELECT date_trunc('month', t.tanggal)::date AS awal_bulan,
+                      SUM(t.jumlah) AS total_penjualan
+                 FROM transaksi_keluar t
+                WHERE t.tanggal >= ($1::date - INTERVAL '11 months')
+                  AND t.tanggal < ($1::date + INTERVAL '1 month')
+                GROUP BY date_trunc('month', t.tanggal)::date
+             )
+             SELECT to_char(bulan.awal_bulan, 'YYYY-MM') AS bulan,
+                    COALESCE(total_bulanan.total_penjualan, 0) AS total_penjualan
+               FROM bulan
+               LEFT JOIN total_bulanan USING (awal_bulan)
+              ORDER BY bulan.awal_bulan`,
+            parameterBulan
+        ),
       ]);
-      return { ...(rows[0] || {}), penjualan_per_kategori: penjualanPerKategori };
+      return {
+        ...(rows[0] || {}),
+        penjualan_per_kategori: penjualanPerKategori,
+        penjualan_12_bulan: penjualan12Bulan,
+      };
     },
     async buatBanyakBatch(barisList, userId = null) {
       const hasil = [];

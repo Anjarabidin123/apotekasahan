@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buatRepoMemori } = require('../../src/bisnis/repositories/inMemory');
 
-test('analitik stok memakai harga obat dan membatasi batch berisiko pada bulan ED', async () => {
+test('analitik stok dan tren penjualan memakai harga obat dan periode yang dipilih', async () => {
   const repo = buatRepoMemori({
     obat: [
       { id: 1, kategori: 'Antibiotik', harga_beli_ref: 10 },
@@ -40,7 +40,8 @@ test('analitik stok memakai harga obat dan membatasi batch berisiko pada bulan E
     ],
   });
 
-  assert.deepEqual(await repo.ringkasanAnalitikBulanan({ bulan: '2026-11' }), {
+  const hasil = await repo.ringkasanAnalitikBulanan({ bulan: '2026-11' });
+  assert.deepEqual(hasil, {
     nilai_persediaan_aktif: 120,
     jumlah_batch_berisiko: 1,
     nilai_stok_berisiko: 60,
@@ -49,6 +50,20 @@ test('analitik stok memakai harga obat dan membatasi batch berisiko pada bulan E
     penjualan_per_kategori: [
       { kategori: 'Analgesik', total_penjualan: 60 },
       { kategori: 'Antibiotik', total_penjualan: 50 },
+    ],
+    penjualan_12_bulan: [
+      { bulan: '2025-12', total_penjualan: 0 },
+      { bulan: '2026-01', total_penjualan: 0 },
+      { bulan: '2026-02', total_penjualan: 0 },
+      { bulan: '2026-03', total_penjualan: 0 },
+      { bulan: '2026-04', total_penjualan: 0 },
+      { bulan: '2026-05', total_penjualan: 0 },
+      { bulan: '2026-06', total_penjualan: 0 },
+      { bulan: '2026-07', total_penjualan: 0 },
+      { bulan: '2026-08', total_penjualan: 0 },
+      { bulan: '2026-09', total_penjualan: 0 },
+      { bulan: '2026-10', total_penjualan: 0 },
+      { bulan: '2026-11', total_penjualan: 8 },
     ],
   });
 });
