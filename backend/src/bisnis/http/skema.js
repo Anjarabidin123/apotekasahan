@@ -57,6 +57,7 @@ function buatSkema(konfigurasi) {
 
     paramDistributor: Joi.object({ distributor_id: idDistributor.required() }),
     paramId: Joi.object({ id: idBatch.required() }),
+    paramIdNumerik: Joi.object({ id: Joi.number().integer().min(1).required() }).messages(pesanUmum),
 
     penyesuaian: Joi.object({
       batch_id: idBatch.required(),
@@ -121,6 +122,38 @@ function buatSkema(konfigurasi) {
       batch_ids: Joi.array().items(idBatch).max(5000),
       hanya_belum_tersedia: Joi.boolean().default(true),
     }),
+
+    queryCatatanKalender: Joi.object({
+      tanggal,
+      bulan: Joi.alternatives().try(
+        Joi.string().pattern(/^\d{4}-\d{2}$/),
+        Joi.number().integer().min(1).max(12)
+      ),
+      tahun: Joi.number().integer().min(1900).max(2200),
+      kategori: Joi.string().valid('merah', 'pbf', 'opname'),
+    }).messages(pesanUmum),
+
+    buatCatatanKalender: Joi.object({
+      tanggal: tanggal.required(),
+      teks: Joi.string().trim().min(1).max(500).required().messages({
+        ...pesanUmum,
+        'string.empty': 'Teks catatan tidak boleh kosong',
+      }),
+      kategori: Joi.string().valid('merah', 'pbf', 'opname').default('merah'),
+      selesai: Joi.boolean().default(false),
+    }).messages(pesanUmum),
+
+    ubahCatatanKalender: Joi.object({
+      tanggal,
+      teks: Joi.string().trim().min(1).max(500).messages({
+        ...pesanUmum,
+        'string.empty': 'Teks catatan tidak boleh kosong',
+      }),
+      kategori: Joi.string().valid('merah', 'pbf', 'opname'),
+      selesai: Joi.boolean(),
+    })
+      .min(1)
+      .messages({ ...pesanUmum, 'object.min': 'Minimal satu kolom catatan harus diisi' }),
   };
 }
 

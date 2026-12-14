@@ -25,6 +25,7 @@ const STORAGE_KEYS = {
   KATEGORI: 'simaaf_kategori',
   SOP: 'simaaf_sop_steps',
   KARYAWAN_SETTINGS_ACCESS: 'simaaf_karyawan_settings_access',
+  CALENDAR_NOTES: 'simaaf_calendar_notes',
 };
 
 export const DEFAULT_KARYAWAN_SETTINGS_ACCESS = {
@@ -839,6 +840,96 @@ const mockApi = {
         distributor_terancam: distributorRiskList.slice(0, 4),
       }
     };
+  },
+
+  async getDashboardAnalisisDs() {
+    const settings = getStorage(STORAGE_KEYS.SETTINGS, INITIAL_SETTINGS);
+    const batches = getStorage(STORAGE_KEYS.BATCHES, INITIAL_BATCHES)
+      .filter(isBatchActive)
+      .map((b) => normalizeBatchForDate(b, settings.tanggal_acuan));
+    const bahaya = batches.filter((b) => b.status_risiko === 'tinggi' || b.status_retur === 'lewat_batas');
+    const lewatBelumEd = batches.filter(
+      (b) => b.status_retur === 'lewat_batas' && (b.sisa_hari_exp === null || b.sisa_hari_exp > 0)
+    );
+    const temuan_utama = [];
+    const rekomendasi_aksi = [];
+    if (bahaya.length === 0) {
+      temuan_utama.push(`Seluruh ${batches.length} batch aktif berada dalam kondisi aman pada tanggal acuan ${settings.tanggal_acuan}.`);
+      rekomendasi_aksi.push('Pertahankan disiplin FEFO dan opname rutin berkala.');
+    } else {
+      temuan_utama.push(`Terdapat ${bahaya.length} batch berisiko tinggi atau lewat batas retur dari ${batches.length} batch aktif.`);
+      if (lewatBelumEd.length > 0) {
+        rekomendasi_aksi.push(`Tandai Prioritas Jual (FEFO) pada ${lewatBelumEd.length} batch yang sudah lewat batas retur namun belum kedaluwarsa.`);
+      }
+      rekomendasi_aksi.push('Segera proses retur PBF untuk batch yang masih bisa diretur dan lakukan audit stok fisik berkala.');
+    }
+    return {
+      sukses: true,
+      data: {
+        tanggal_acuan: settings.tanggal_acuan,
+        temuan_utama,
+        rekomendasi_aksi,
+        metrik: {
+          total_batch_aktif: batches.length,
+          jumlah_batch_berisiko: bahaya.length,
+        },
+      },
+    };
+  },
+
+  async getCalendarNotes(params = {}) {
+    const saved = getStorage(STORAGE_KEYS.CALENDAR_NOTES, []);
+    let list = Array.isArray(saved) ? saved : [];
+    if (params.tanggal) list = list.filter((n) => n.date === params.tanggal);
+    if (params.kategori) list = list.filter((n) => n.category === params.kategori);
+    return list;
+  },
+
+  async createCalendarNote({ date, text, category = 'merah', done = false }) {
+    const saved = getStorage(STORAGE_KEYS.CALENDAR_NOTES, []);
+    const list = Array.isArray(saved) ? saved : [];
+    const note = {
+      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date,
+      text: String(text || '').trim(),
+      category,
+      done: Boolean(done),
+      petugas: 'Petugas Apotek',
+      createdAt: new Date().toISOString(),
+    };
+    const next = [note, ...list];
+    setStorage(STORAGE_KEYS.CALENDAR_NOTES, next);
+    return { sukses: true, data: note };
+  },
+
+  async updateCalendarNote(id, patch = {}) {
+    const saved = getStorage(STORAGE_KEYS.CALENDAR_NOTES, []);
+    const list = Array.isArray(saved) ? saved : [];
+    let updated = null;
+    const next = list.map((n) => {
+      if (String(n.id) !== String(id)) return n;
+      updated = {
+        ...n,
+        ...(patch.date !== undefined ? { date: patch.date } : {}),
+        ...(patch.text !== undefined ? { text: patch.text } : {}),
+        ...(patch.category !== undefined ? { category: patch.category } : {}),
+        ...(patch.done !== undefined ? { done: Boolean(patch.done) } : {}),
+        updatedAt: new Date().toISOString(),
+      };
+      return updated;
+    });
+    setStorage(STORAGE_KEYS.CALENDAR_NOTES, next);
+    return { sukses: true, data: updated };
+  },
+
+  async deleteCalendarNote(id) {
+    const saved = getStorage(STORAGE_KEYS.CALENDAR_NOTES, []);
+    const list = Array.isArray(saved) ? saved : [];
+    setStorage(
+      STORAGE_KEYS.CALENDAR_NOTES,
+      list.filter((n) => String(n.id) !== String(id))
+    );
+    return { sukses: true, data: { id, terhapus: true } };
   },
 
   // Pengaturan operasional

@@ -24,6 +24,13 @@ const PETA_KOLOM_BATCH = Object.freeze({
   status_aktif: 'status_aktif',
 });
 
+const PETA_KOLOM_CATATAN = Object.freeze({
+  tanggal: 'tanggal',
+  teks: 'teks',
+  kategori: 'kategori',
+  selesai: 'selesai',
+});
+
 const TABEL_ID_SUPABASE = Object.freeze({
   batch: Object.freeze({ tabel: 'batch_stok', kolom: 'batch_id' }),
   obat: Object.freeze({ tabel: 'obat', kolom: 'kode_obat' }),
@@ -467,6 +474,113 @@ function buatRepo(exec, pool) {
          VALUES ($1, $2, $3, $4, $5)`,
         [rec.batch_id, rec.skor_risiko, rec.status, JSON.stringify(rec.input_features ?? null), JSON.stringify(rec.response_raw ?? null)]
       );
+    },
+
+    // ---- Catatan Harian Kalender ----
+    async daftarCatatanKalender({ tanggal, bulan_awal, bulan_akhir, kategori } = {}) {
+      const where = [];
+      const params = [];
+      if (tanggal) {
+        params.push(tanggal);
+        where.push(`c.tanggal = ${p(params.length)}::date`);
+      }
+      if (bulan_awal) {
+        params.push(`${bulan_awal}-01`);
+        where.push(`c.tanggal >= ${p(params.length)}::date`);
+      }
+      if (bulan_akhir) {
+        params.push(`${bulan_akhir}-01`);
+        where.push(`c.tanggal < (${p(params.length)}::date + INTERVAL '1 month')`);
+      }
+      if (kategori) {
+        params.push(kategori);
+        where.push(`c.kategori = ${p(params.length)}`);
+      }
+      return q(
+        `SELECT c.id,
+                TO_CHAR(c.tanggal, 'YYYY-MM-DD') AS tanggal,
+                c.teks,
+                c.kategori,
+                c.selesai,
+                c.user_id,
+                COALESCE(u.nama, 'Petugas Apotek') AS petugas,
+                c.created_at,
+                c.updated_at
+           FROM catatan_kalender c
+           LEFT JOIN pengguna u ON u.id = c.user_id
+          ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+          ORDER BY c.tanggal ASC, c.created_at DESC, c.id DESC`,
+        params
+      );
+    },
+    async ambilCatatanKalender(id) {
+      const rows = await q(
+        `SELECT c.id,
+                TO_CHAR(c.tanggal, 'YYYY-MM-DD') AS tanggal,
+                c.teks,
+                c.kategori,
+                c.selesai,
+                c.user_id,
+                COALESCE(u.nama, 'Petugas Apotek') AS petugas,
+                c.created_at,
+                c.updated_at
+           FROM catatan_kalender c
+           LEFT JOIN pengguna u ON u.id = c.user_id
+          WHERE c.id = $1`,
+        [id]
+      );
+      return rows[0] || null;
+    },
+    async buatCatatanKalender(rec) {
+      const rows = await q(
+        `INSERT INTO catatan_kalender (tanggal, teks, kategori, selesai, user_id)
+         VALUES ($1::date, $2, $3, $4, $5)
+         RETURNING id,
+                   TO_CHAR(tanggal, 'YYYY-MM-DD') AS tanggal,
+                   teks,
+                   kategori,
+                   selesai,
+                   user_id,
+                   COALESCE((SELECT u.nama FROM pengguna u WHERE u.id = catatan_kalender.user_id), 'Petugas Apotek') AS petugas,
+                   created_at,
+                   updated_at`,
+        [rec.tanggal, rec.teks, rec.kategori || 'merah', Boolean(rec.selesai), rec.user_id ?? null]
+      );
+      return rows[0];
+    },
+    async perbaruiCatatanKalender(id, patch) {
+      const entri = Object.entries(patch)
+        .filter(([k]) => Object.prototype.hasOwnProperty.call(PETA_KOLOM_CATATAN, k))
+        .map(([k, v]) => [PETA_KOLOM_CATATAN[k], v]);
+      if (!entri.length) return repo.ambilCatatanKalender(id);
+      const set = entri
+        .map(([col], i) => (col === 'tanggal' ? `${col} = ${p(i + 2)}::date` : `${col} = ${p(i + 2)}`))
+        .join(', ');
+      const rows = await q(
+        `UPDATE catatan_kalender
+            SET ${set}, updated_at = NOW()
+          WHERE id = $1
+          RETURNING id,
+                    TO_CHAR(tanggal, 'YYYY-MM-DD') AS tanggal,
+                    teks,
+                    kategori,
+                    selesai,
+                    user_id,
+                    COALESCE((SELECT u.nama FROM pengguna u WHERE u.id = catatan_kalender.user_id), 'Petugas Apotek') AS petugas,
+                    created_at,
+                    updated_at`,
+        [id, ...entri.map(([, v]) => v)]
+      );
+      return rows[0] || null;
+    },
+    async hapusCatatanKalender(id) {
+      const rows = await q(
+        `DELETE FROM catatan_kalender
+          WHERE id = $1
+          RETURNING id, TO_CHAR(tanggal, 'YYYY-MM-DD') AS tanggal, teks, kategori, selesai`,
+        [id]
+      );
+      return rows[0] || null;
     },
 
     // ---- Generator ID VARCHAR Atomik ----

@@ -584,7 +584,7 @@ Endpoint ini mendukung fitur inti aplikasi: memonitor obat yang mendekati batas 
 ### 7.2 Temuan & Rekomendasi Data Science
 * **Method & URL:** `GET /api/v1/dashboard/analisis-ds`
 * **Akses:** Admin
-* **Deskripsi:** Mengambil hasil temuan analisis pola kedaluwarsa dan rekomendasi bisnis untuk ditampilkan di tab khusus dashboard.
+* **Deskripsi:** Menghitung dan menyajikan temuan pola kedaluwarsa serta rekomendasi aksi secara dinamis dari data batch aktif di database (konsisten dengan `/dashboard/ringkasan`).
 
 **Response 200 OK:**
 ```json
@@ -592,16 +592,24 @@ Endpoint ini mendukung fitur inti aplikasi: memonitor obat yang mendekati batas 
   "sukses": true,
   "pesan": "Hasil analisis data science berhasil dimuat",
   "data": {
+    "tanggal_acuan": "2026-10-31",
     "temuan_utama": [
-      "Distributor dengan aturan retur singkat (≤ 1 bulan) menyumbang 62% dari total kerugian obat kedaluwarsa yang tidak sempat diretur.",
-      "Kategori obat antibiotik dan sirup anak memiliki variasi perputaran stok tertinggi antar musim.",
-      "Sebanyak 14 batch obat berisiko terdeteksi memiliki umur kedaluwarsa di bawah 6 bulan sejak pertama kali diterima dari distributor."
+      "Distributor dengan aturan retur singkat (≤ 1 bulan atau tanpa retur) menyumbang 62% (Rp 12.400.000 dari 18 batch) terhadap total nilai persediaan berisiko.",
+      "Kategori Antibiotik dan Sirup Anak mendominasi eksposur risiko kedaluwarsa saat ini.",
+      "Sebanyak 14 batch berisiko terdeteksi memiliki umur simpan ≤ 6 bulan sejak pertama kali diterima dari distributor."
     ],
     "rekomendasi_aksi": [
-      "Negosiasikan ulang klausul retur minimal 3 bulan sebelum kedaluwarsa untuk distributor PBF Bina Farma Medan.",
-      "Terapkan aturan pemesanan ulang (reorder) dalam kuantitas lebih kecil untuk kelompok obat fast-moving berumur simpan pendek.",
-      "Lakukan audit stok fisik mingguan terfokus pada 28 batch yang memiliki skor risiko di atas 0.75."
-    ]
+      "Negosiasikan ulang klausul retur minimal 3 bulan sebelum kedaluwarsa untuk PBF Bina Farma Medan.",
+      "Segera proses Berita Acara Pengembalian (BAP) untuk batch mendesak retur guna menyelamatkan nilai stok.",
+      "Lakukan audit stok fisik berkala dan pembatasan kuantitas pesan ulang (reorder) pada batch dengan skor risiko ≥ 0.70."
+    ],
+    "metrik": {
+      "total_batch_aktif": 1409,
+      "jumlah_batch_berisiko": 42,
+      "total_nilai_persediaan": 185000000,
+      "total_nilai_berisiko": 20000000,
+      "persen_nilai_retur_singkat": 62.0
+    }
   }
 }
 ```
@@ -799,7 +807,12 @@ Bagian ini merangkum titik data tambahan yang saat ini dipakai modul frontend (`
 
 ### 10.2 Notifikasi Header & Kalender Operasional
 - `GET /api/v1/pengingat/notifikasi` (atau derivasi dari `/pengingat`): Menyediakan daftar peringatan ringkas untuk dropdown lonceng di header (`id`, `title`, `nama_obat`, `nomor_batch`, `detail`, `tone`, `targetPage`).
-- Catatan / pengingat harian pada halaman Kalender (`{ id, date, text, category, done }`) serta ekspor `.ics` (`GET /api/v1/kalender/ekspor-ics?bulan=YYYY-MM`) dan `.csv`.
+- Catatan / pengingat harian pada halaman Kalender disinkronkan lintas shift melalui tabel `catatan_kalender`:
+  - `GET /api/v1/kalender/catatan` (filter opsional `?tanggal=YYYY-MM-DD`, `?bulan=YYYY-MM` atau `?bulan=11&tahun=2026`, `?kategori=merah|pbf|opname`)
+  - `POST /api/v1/kalender/catatan` (`{ tanggal, teks, kategori, selesai? }`, respons `201 Created`)
+  - `PATCH /api/v1/kalender/catatan/:id` (`{ tanggal?, teks?, kategori?, selesai? }`)
+  - `DELETE /api/v1/kalender/catatan/:id`
+- Ekspor kalender `.ics` (`GET /api/v1/kalender/export.ics` / `GET /api/v1/kalender/ekspor-ics?bulan=YYYY-MM`) dan `.csv` klien.
 
 ### 10.3 Pengaturan Profil, Master Kategori, SOP, Folder Rak & Cadangan
 - Profil sarana apotek (`nama_apotek`, `pimpinan`, `apoteker_pj`, `sia`, `sipa`, `alamat`, `telepon`, `whatsapp`, `email`, `jam_operasional`, `catatan_kaki_surat`, `format_no_retur`, `tanda_tangan_apj`, `logo_url`; tanpa atribut `nib`).
