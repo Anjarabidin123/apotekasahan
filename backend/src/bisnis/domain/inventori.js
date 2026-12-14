@@ -4,6 +4,7 @@ const tgl = require('../lib/tanggal');
 const uang = require('../lib/uang');
 const retur = require('./retur');
 const risiko = require('./risiko');
+const { bandingkanId } = require('./id');
 
 /**
  * SATU-SATUNYA tempat sebuah baris batch diubah jadi "batch siap tampil".
@@ -19,7 +20,7 @@ function perkayaBatch(row, pengaturan, konfigurasi) {
   const stokMinimum = row.stok_minimum ?? pengaturan.stok_minimum_default;
   return {
     id: row.id,
-    nomor_batch: row.nomor_batch,
+    nomor_batch: row.nomor_batch ?? '',
     obat: {
       id: row.obat_id,
       kode_obat: row.kode_obat ?? null,
@@ -51,6 +52,7 @@ function perkayaBatch(row, pengaturan, konfigurasi) {
     sudah_kedaluwarsa: sisaHariExp !== null && sisaHariExp <= 0, // [A-19] ED hari ini dianggap sudah kedaluwarsa
     aktif: retur.batchAktif({ ...row, status_retur }),
     keterangan: row.keterangan ?? null,
+    prioritas_jual: Boolean(row.prioritas_jual),
     _nilaiSen: nilaiSen,
   };
 }
@@ -80,20 +82,20 @@ function saringBatch(batches, f = {}) {
         (b.obat.kode_obat || '').toLowerCase().includes(q)
     );
   }
-  if (f.distributor_id) hasil = hasil.filter((b) => Number(b.distributor.id) === Number(f.distributor_id));
-  if (f.obat_id) hasil = hasil.filter((b) => Number(b.obat.id) === Number(f.obat_id));
+  if (f.distributor_id) hasil = hasil.filter((b) => String(b.distributor.id) === String(f.distributor_id));
+  if (f.obat_id) hasil = hasil.filter((b) => String(b.obat.id) === String(f.obat_id));
   if (f.kategori) hasil = hasil.filter((b) => b.obat.kategori === f.kategori);
   if (f.status_risiko) hasil = hasil.filter((b) => b.status_risiko_tampil === f.status_risiko);
   if (f.status_retur) hasil = hasil.filter((b) => b.status_retur === f.status_retur);
-  if (f.exp_start) hasil = hasil.filter((b) => tgl.bandingkan(b.tanggal_kedaluwarsa, f.exp_start) >= 0);
-  if (f.exp_end) hasil = hasil.filter((b) => tgl.bandingkan(b.tanggal_kedaluwarsa, f.exp_end) <= 0);
+  if (f.exp_start) hasil = hasil.filter((b) => b.tanggal_kedaluwarsa && tgl.bandingkan(b.tanggal_kedaluwarsa, f.exp_start) >= 0);
+  if (f.exp_end) hasil = hasil.filter((b) => b.tanggal_kedaluwarsa && tgl.bandingkan(b.tanggal_kedaluwarsa, f.exp_end) <= 0);
 
   const kolom = KOLOM_URUT.has(f.sort_by) ? f.sort_by : 'tanggal_kedaluwarsa'; // default FEFO
   const arah = f.order === 'desc' ? -1 : 1;
   return [...hasil].sort((a, b) => {
     const va = a[kolom];
     const vb = b[kolom];
-    if (va === vb) return a.id - b.id;
+    if (va === vb) return bandingkanId(a.id, b.id);
     if (va === null || va === undefined) return 1; // null selalu di akhir
     if (vb === null || vb === undefined) return -1;
     return (va < vb ? -1 : 1) * arah;

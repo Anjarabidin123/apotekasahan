@@ -92,7 +92,7 @@ function buatLayananPengaturan(ctx) {
 
     const hasil = await repo.transaksi(async (r) => {
       await r.simpanAturanRetur(distributorId, { bulan_sebelum_kedaluwarsa: bulan, keterangan });
-      const batches = await r.daftarBatch({ distributor_id: Number(distributorId) });
+      const batches = await r.daftarBatch({ distributor_id: distributorId });
       const seg = await segarkanKolomRetur(r, batches, pengaturan, bulan);
       return { ...seg, total: seg.ids.length };
     });
@@ -102,7 +102,7 @@ function buatLayananPengaturan(ctx) {
       skor = ctx.jadwalkanHitungUlangSkor(hasil.ids);
     }
     return {
-      distributor_id: Number(distributorId),
+      distributor_id: distributorId,
       bulan_sebelum_kedaluwarsa: bulan,
       total_batch_terdampak: hasil.total,
       total_batch_berubah: hasil.berubah,
@@ -110,7 +110,22 @@ function buatLayananPengaturan(ctx) {
     };
   }
 
-  return { ambil, ubah, daftarAturanRetur, ubahAturanRetur };
+  async function ambilJson(kunci, fallback = null) {
+    const mentah = await repo.ambilPengaturan();
+    if (!mentah[kunci]) return fallback;
+    try {
+      return JSON.parse(mentah[kunci]);
+    } catch {
+      return fallback;
+    }
+  }
+
+  async function simpanJson(kunci, nilai) {
+    await repo.simpanPengaturan({ [kunci]: JSON.stringify(nilai) });
+    return nilai;
+  }
+
+  return { ambil, ubah, daftarAturanRetur, ubahAturanRetur, ambilJson, simpanJson };
 }
 
 module.exports = { buatLayananPengaturan };

@@ -277,17 +277,17 @@ test('input kosong/null: pengaturan.ubahAturanRetur menolak bulan_sebelum_kedalu
     { status: 400 }
   );
   // Pastikan aturan distributor 1 tidak diam-diam berubah jadi 0
-  assert.equal((await repo.ambilAturanRetur(1)).bulan_sebelum_kedaluwarsa, 6);
+  assert.equal((await repo.ambilAturanRetur('D01')).bulan_sebelum_kedaluwarsa, 6);
 });
 
 test('input kosong/null: batchMasuk.siapkan menolak items kosong/null, tanggal_masuk null, dan field item null/kosong', async () => {
   const { bisnis } = siapkan();
 
-  await assert.rejects(bisnis.batchMasuk.siapkan({ distributor_id: 1, tanggal_masuk: '2026-10-31', items: [] }), { status: 400 });
-  await assert.rejects(bisnis.batchMasuk.siapkan({ distributor_id: 1, tanggal_masuk: '2026-10-31', items: null }), { status: 400 });
+  await assert.rejects(bisnis.batchMasuk.siapkan({ distributor_id: 'D01', tanggal_masuk: '2026-10-31', items: [] }), { status: 400 });
+  await assert.rejects(bisnis.batchMasuk.siapkan({ distributor_id: 'D01', tanggal_masuk: '2026-10-31', items: null }), { status: 400 });
   await assert.rejects(
     bisnis.batchMasuk.siapkan({
-      distributor_id: 1,
+      distributor_id: 'D01',
       tanggal_masuk: null,
       items: [{ nomor_batch: 'B1', tanggal_kedaluwarsa: '2027-06-01', jumlah: 5, harga_beli_satuan: 1000 }],
     }),
@@ -297,7 +297,7 @@ test('input kosong/null: batchMasuk.siapkan menolak items kosong/null, tanggal_m
   // Item dengan harga_beli_satuan null atau '' harus ditolak validasi, bukan dianggap harga 0
   await assert.rejects(
     bisnis.batchMasuk.siapkan({
-      distributor_id: 1,
+      distributor_id: 'D01',
       tanggal_masuk: '2026-10-31',
       items: [{ nomor_batch: 'B-HARGA-NULL', tanggal_kedaluwarsa: '2027-06-01', jumlah: 5, harga_beli_satuan: null }],
     }),
@@ -339,8 +339,8 @@ test('input kosong/null: endpoint HTTP menolak body kosong/null dan aman pada da
 
   await request(app).put('/api/v1/pengaturan').set('X-Peran', 'admin').send({}).expect(400);
   await request(app).put('/api/v1/pengaturan').set('X-Peran', 'admin').send({ tanggal_acuan: null }).expect(400);
-  await request(app).put('/api/v1/pengaturan/aturan-retur/1').set('X-Peran', 'admin').send({ bulan_sebelum_kedaluwarsa: null }).expect(400);
-  await request(app).post('/api/v1/penyesuaian-stok').set('X-Peran', 'karyawan').send({ batch_id: 1, jumlah_sesudah: null }).expect(400);
+  await request(app).put('/api/v1/pengaturan/aturan-retur/D01').set('X-Peran', 'admin').send({ bulan_sebelum_kedaluwarsa: null }).expect(400);
+  await request(app).post('/api/v1/penyesuaian-stok').set('X-Peran', 'karyawan').send({ batch_id: 'B00001', jumlah_sesudah: null }).expect(400);
   await request(app).post('/api/v1/penyesuaian-stok').set('X-Peran', 'karyawan').send({}).expect(400);
 
   const b = await request(app).get('/api/v1/batches').set('X-Peran', 'karyawan').expect(200);

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PrediksiRisiko from './components/PrediksiRisiko';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/layout/Layout';
 import { LoginPage } from './pages/LoginPage';
@@ -84,8 +85,8 @@ function MainApp() {
   }
 
   const validPages = isAdmin
-    ? ['dashboard', 'faktur', 'inventori', 'pengingat', 'penyesuaian', 'laporan', 'kalender', 'pengaturan']
-    : ['faktur', 'inventori', 'pengingat', 'penyesuaian', 'laporan', 'kalender', 'pengaturan'];
+    ? ['dashboard', 'faktur', 'inventori', 'pengingat', 'prediksi-risiko', 'penyesuaian', 'laporan', 'kalender', 'pengaturan']
+    : ['faktur', 'inventori', 'pengingat', 'prediksi-risiko', 'penyesuaian', 'laporan', 'kalender', 'pengaturan'];
   const homePage = isAdmin ? 'dashboard' : 'inventori';
   const savedDefault = localStorage.getItem('simaaf_default_page');
   const defaultStartPage = savedDefault && validPages.includes(savedDefault) ? savedDefault : homePage;
@@ -132,6 +133,7 @@ function MainApp() {
       case 'faktur': return 'Input Faktur';
       case 'inventori': return 'Stok & Batch';
       case 'pengingat': return 'Pengingat Retur';
+      case 'prediksi-risiko': return 'Cek Risiko AI';
       case 'penyesuaian': return 'Stok Opname';
       case 'laporan': return 'Laporan & Audit';
       case 'kalender': return 'Kalender PBF';
@@ -195,6 +197,10 @@ function MainApp() {
           onNavigateToPenyesuaian={handleSelectBatchForAdjustment}
           onDataChanged={refreshBadgeAndSettings}
         />
+      )}
+
+      {currentPage === 'prediksi-risiko' && (
+        <PrediksiRisiko />
       )}
 
       {currentPage === 'penyesuaian' && (

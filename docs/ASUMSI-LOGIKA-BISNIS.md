@@ -24,6 +24,7 @@ Status: ⏳ = menunggu jawaban, ✅ = sudah jelas dari dokumen tim (tinggal diko
 | — ⏳ | **Endpoint yang saya isi**: `GET/PUT /pengaturan`, `GET /pengaturan/aturan-retur`, `PUT /pengaturan/aturan-retur/:id`, `GET /pengingat`, `GET /pengingat/notifikasi`, `POST /penyesuaian-stok`, `GET /batches/:id/penyesuaian`, `GET /batches`, `GET /batches/:id`, `GET /dashboard/ringkasan`, plus usulan `POST /risiko/hitung-ulang`. `GET /batches` bisa bentrok dengan modul batch Charlene; mohon diputuskan siapa yang memegang. | Hapus route yang tidak dipakai di `http/router.js`. |
 | — ⏳ | **Belum dibuat (butuh perubahan skema dulu)**: catat retur (`POST /retur`), catat dibuang, prioritas jual (triage #7–#9), opname massal (`/penyesuaian-stok/massal`). Perlu tabel log retur/pembuangan dan kolom `prioritas_jual`. Sesuai plan, perubahan skema diumumkan dulu. | — |
 | — ⏳ | **Env baru** (untuk `.env.example`, tanpa nilai rahasia): `PREDIKSI_MODE` (`http`/`stub`/`mati`), `PREDIKSI_URL`, `PREDIKSI_SECRET`, `PREDIKSI_TIMEOUT_MS`. | — |
+| A-25 ⏳ | **Fungsi daftar tenggat per tanggal (`domain/tenggat.js` & `bisnis.laporan.daftarTenggat`)**: sudah dibuat untuk rentang bulan `YYYY-MM` inklusif (`{ bulan_awal, bulan_akhir }` atau shorthand `{ bulan }`), memakai ulang `domain/retur.js` (`hitungKolomRetur` & `batchAktif`) tanpa duplikasi rumus, dan **belum dipasang di `http/router.js`** serta tidak menambah tabel baru. | Pasang endpoint di router bila kontrak API kalender sudah disepakati. |
 
 ## B. Untuk PIC / Bu Anni (lewat penghubung UMKM)
 
@@ -41,10 +42,11 @@ Status: ⏳ = menunggu jawaban, ✅ = sudah jelas dari dokumen tim (tinggal diko
 
 | Kode | Asumsi | Yang perlu dikonfirmasi |
 | --- | --- | --- |
-| A-16 ⏳ | **Fitur input model** persis seperti contoh kontrak §9.1: `batch_id, distributor_id, jumlah_awal, jumlah_saat_ini, harga_beli_satuan, sisa_hari_ke_kedaluwarsa, sisa_hari_ke_batas_retur, aturan_retur_bulan, rasio_stok_tersisa`. | Apakah ini sama dengan fitur saat model dilatih? Ada `kategori` obat? Satuan harga? |
-| A-17 ⏳ | Untuk distributor aturan 0, `sisa_hari_ke_batas_retur` dikirim **null**. | Model menerima null, atau maunya angka tertentu (mis. -1)? |
-| A-09 ⏳ | Fitur dihitung **relatif ke tanggal acuan**, jadi skor dihitung ulang (di latar, 5 paralel) saat tanggal acuan atau aturan retur berubah. | Benar relatif ke tanggal acuan? Ada endpoint batch (banyak sekaligus) supaya 1.400 batch tidak dipanggil satu-satu? |
-| A-06 ⏳ | Label risiko: **tinggi ≥ 0,75, sedang ≥ 0,50, rendah < 0,50**. | Ambang hasil kalibrasi model? |
+| A-16 ⏳ | **Diperbarui 6 Des:** adapter memetakan ke format `ai-service/main.py`: `qty_masuk, harga, umur_exp_hari_saat_masuk, aturan_retur_bulan, rata_rata_penjualan_harian, boleh_retur, perlu_resep, kategori, satuan`; respons `risk_probability` + `risk_level` (KRITIS/WASPADA/AMAN = tinggi/sedang/rendah). Format lama masih ada lewat `prediksi.format='kontrak'`. | Fachri: cukup begini? |
+| A-17 ⏳ | **Diperbarui 6 Des:** aturan 0 dikirim sebagai `aturan_retur_bulan=0` dan `boleh_retur=false`. | Sesuai cara model dilatih? |
+| A-26 ⏳ | `rata_rata_penjualan_harian` (wajib di FastAPI) belum punya sumber data di backend, diisi **0**; `perlu_resep` diisi `false`. Nilai 0 bisa membuat skor terlalu tinggi. | Fachri/Umar: sumber datanya dari mana (tabel penjualan? rata-rata per kategori?). Atur di `config.prediksi.bawaan`. |
+| A-09 ⏳ | **Diperbarui 6 Des:** fitur model Fachri bersifat statis saat batch masuk (qty, harga, umur ED, aturan retur), jadi skor **tidak** dihitung ulang saat tanggal acuan berubah (`hitungUlangSaatTanggalAcuanBerubah=false`). Hitung ulang saat aturan retur berubah tetap jalan. | Benar statis? Ada endpoint batch (banyak sekaligus) supaya 1.400 batch tidak dipanggil satu-satu? |
+| A-06 ⏳ | Label risiko: **tinggi ≥ 0,70, sedang ≥ 0,40, rendah < 0,40** (disamakan dengan KRITIS/WASPADA/AMAN di FastAPI, 6 Des). | Ambang hasil kalibrasi model? |
 | A-07 ⏳ | Kalau FastAPI mengembalikan `kategori_risiko`, label itu yang dipakai; kalau tidak ada, pakai ambang A-06. | Mana yang jadi sumber kebenaran? |
 | A-10 ⏳ | URL `POST {PREDIKSI_URL}/predict-risk`, header `X-Internal-Secret`, timeout 5 detik, satu batch per request. | Timeout wajar di Render free tier (cold start bisa > 30 dtk)? |
 | A-08 ⏳ | Kalau prediksi gagal setelah stok berubah, skor lama **dikosongkan** jadi "belum tersedia" (bukan dipertahankan). | — |
@@ -62,6 +64,28 @@ Status: ⏳ = menunggu jawaban, ✅ = sudah jelas dari dokumen tim (tinggal diko
 - A-22: validasi "tanggal kedaluwarsa tidak boleh lampau" (TC-INP-007) memakai **tanggal acuan** sebagai "hari ini", supaya konsisten dengan data simulasi.
 - A-14: batch yang sudah diretur/dibuang ditolak saat penyesuaian stok (422 `ERR_BATCH_TIDAK_AKTIF`).
 - `POST /penyesuaian-stok` membalas **200** (sesuai contoh §6.1), walau tabel kode status §1.3 menyebut 201.
+- A-25: `bisnis.laporan.daftarTenggat({ bulan_awal, bulan_akhir, bulan, jenis, hanya_aktif })` (dan fungsi murni `domain/tenggat.daftarTenggatPerTanggal`) mengembalikan `{ tanggal_acuan, rentang, ringkasan, per_tanggal }`. Array `per_tanggal` bersifat *sparse* (hanya tanggal yang punya minimal 1 tenggat, terurut menaik `YYYY-MM-DD`), memisahkan `batas_retur` dan `kedaluwarsa` sekaligus menyediakan gabungan `item` (batas retur lebih dulu). Default hanya memuat batch aktif (`hanya_aktif: true`); `sudah_lewat` mengikuti `[A-05]` untuk batas retur (`sisa_hari < 0`) dan `[A-19]` untuk kedaluwarsa (`sisa_hari <= 0`); distributor aturan 0 bulan tidak menghasilkan tenggat retur. Belum di-mount ke router utama.
+
+## E. Kalender (7 Des)
+
+| Kode | Asumsi | Yang perlu dikonfirmasi |
+| --- | --- | --- |
+| A-27 ⏳ | `GET /kalender/milestones?bulan=11&tahun=2026` mengikuti skema `MilestonesResponse` di openapi (`type` retur/exp, `color`). Warna: retur `rose` (dari contoh openapi), ED `amber` (**tebakan**). Jalur ekspor: `/kalender/export.ics` (openapi) dan `/kalender/ekspor-ics` (docs/03 §10.2) keduanya dilayani; bulan boleh `11`+`tahun` atau `2026-11`. | Nugroho: warna ED dan jalur mana yang dipakai frontend. |
+| A-28 ⏳ | **Hari libur nasional 2026 diketik dari ingatan**, belum dicocokkan dengan SKB 3 Menteri. Tahun lain kosong (`meta.data_tersedia=false`). `GET /kalender/hari-libur?tahun=`. | Cek ulang daftar sebelum demo; siapa yang memegang data libur tahun depan. |
+| — ⏳ | Tenggat kalender memakai `domain/tenggat.js` (milik tim, A-25 di sana): batch non-aktif tidak ditampilkan, tanggal acuan dipakai seragam. | — |
+| — ⏳ | Catatan harian kalender (merah/pbf/opname) butuh tabel `catatan_kalender` (draft migration 013), belum ada endpoint. | Mau disinkronkan lintas pengguna atau tetap lokal di browser? |
+
+
+## F. Retur, dibuang, prioritas jual, opname massal (7 Des)
+
+Endpoint: `POST /retur` (201) + `GET /retur`, `POST /batches/:id/buang` (201, alias `/batch/:id/buang`) + `GET /pembuangan`, `PATCH /batches/:id/prioritas-jual` (alias `/batch/:id/prioritas-jual`), `POST /penyesuaian-stok/massal`. Perlu migration draft 010-011 (`backend/db/migrations-draft/`) sebelum jalan di Postgres; repo memori sudah mendukung.
+
+| Kode | Asumsi | Yang perlu dikonfirmasi |
+| --- | --- | --- |
+| A-29 ⏳ | **Retur**: boleh sebagian; hanya batch aktif dan berstatus `bisa_diretur` menurut **tanggal acuan** (bukan kolom tersimpan). Baris tidak valid dilaporkan di `gagal[]`, baris valid tetap diproses; kalau semuanya gagal => 422 `ERR_TIDAK_ADA_BATCH_VALID`. Jumlah melebihi stok ditolak (frontend memotong diam-diam). **Dibuang**: hanya batch yang sudah ED (ED hari ini dianggap ED, A-19). **Prioritas jual**: hanya batch lewat batas atau tidak bisa diretur yang belum ED; boleh sekaligus mencatat unit terjual. Stok habis lewat retur/dibuang => status `sudah_diretur`/`dibuang`, risiko `rendah`, skor 0 (seperti frontend). Retur/buang/jual tidak memicu hitung ulang skor. | Nugroho: frontend membaca `gagal[]`? PIC: boleh membuang obat yang belum ED? (sekarang ditolak) |
+| A-30 ⏳ | **Opname massal**: baris dicocokkan lewat `batch_id`, atau `nomor_batch` (+ `nama_obat` bila perlu; abaikan huruf besar/kecil dan spasi ganda). Tidak ketemu / ambigu / batch ganda dalam satu file / batch sudah diretur-dibuang => dilaporkan gagal per baris, **tidak membuat batch baru** (beda dari docs/03 §10.1). Tiap baris transaksi sendiri. Skor tidak dihitung ulang. | Charlene/Nugroho: kalau memang perlu membuat batch awal, butuh `obat_id` dan `distributor_id` di file impor. |
+
+Semua mutasi stok kini menulis ke `penyesuaian_stok` dengan kolom `jenis` (`opname`, `retur`, `dibuang`, `prioritas_jual`), jadi riwayat per batch tetap satu daftar.
 
 ---
 

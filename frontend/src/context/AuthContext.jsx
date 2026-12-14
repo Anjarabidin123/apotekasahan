@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { api } from '../services/api';
+import { api, USE_MOCK } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -8,17 +8,46 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Cek sesi aktif saat aplikasi dibuka
-    const active = api.getCurrentUser();
-    if (active) {
-      setUser(active);
-    } else {
-      // Default sesi awal untuk mempermudah demonstrasi jika belum login
-      // Pengguna bisa logout dan login ulang lewat LoginPage
-      const defaultAdmin = { id: 1, nama: 'Pemilik Apotek', email: 'admin@apotek.local', role: 'admin' };
-      setUser(defaultAdmin);
+    let mounted = true;
+
+    async function initSession() {
+      if (USE_MOCK) {
+        const active = api.getCurrentUser();
+        if (mounted) {
+          setUser(
+            active || {
+              id: 1,
+              nama: 'Pemilik Apotek',
+              email: 'admin@apotek.local',
+              role: 'admin',
+            }
+          );
+          setLoading(false);
+        }
+        return;
+      }
+
+      // Mode live Supabase/Express: verifikasi JWT tersimpan lewat GET /api/v1/auth/me
+      const verified = typeof api.verifySession === 'function'
+        ? await api.verifySession()
+        : api.getCurrentUser();
+      if (mounted) {
+        setUser(verified);
+        setLoading(false);
+      }
     }
-    setLoading(false);
+
+    initSession();
+
+    const handleUnauthorized = () => {
+      if (mounted) setUser(null);
+    };
+    window.addEventListener('simaaf:unauthorized', handleUnauthorized);
+
+    return () => {
+      mounted = false;
+      window.removeEventListener('simaaf:unauthorized', handleUnauthorized);
+    };
   }, []);
 
   const login = async (email, password) => {

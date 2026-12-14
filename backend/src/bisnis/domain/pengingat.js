@@ -1,6 +1,7 @@
 'use strict';
 
 const { STATUS_RETUR } = require('./retur');
+const { bandingkanId } = require('./id');
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 function tglIndo(s) {
@@ -47,7 +48,7 @@ function urut(list, kunci) {
   return list.sort((a, b) => {
     const va = a[kunci] ?? Number.MAX_SAFE_INTEGER;
     const vb = b[kunci] ?? Number.MAX_SAFE_INTEGER;
-    return va - vb || a.batch_id - b.batch_id;
+    return va - vb || bandingkanId(a.batch_id, b.batch_id);
   });
 }
 
@@ -157,11 +158,11 @@ function susunPengingat(batches, pengaturan, konfigurasi) {
   urut(mendesak, 'sisa_hari_retur');
   urut(lewat, 'sisa_hari_exp');
   urut(dekatEd, 'sisa_hari_exp');
-  stokTipis.sort((a, b) => a.sisa_stok - b.sisa_stok || a.batch_id - b.batch_id);
+  stokTipis.sort((a, b) => a.sisa_stok - b.sisa_stok || bandingkanId(a.batch_id, b.batch_id));
 
   // Daftar datar: urut tenggat terdekat; stok menipis (tanpa tenggat) di akhir.
   const daftarItem = [...mendesak, ...lewat, ...dekatEd, ...stokTipis].sort((a, b) => {
-    if (a.tenggat === b.tenggat) return a.batch_id - b.batch_id;
+    if (a.tenggat === b.tenggat) return bandingkanId(a.batch_id, b.batch_id);
     if (!a.tenggat) return 1;
     if (!b.tenggat) return -1;
     return a.tenggat < b.tenggat ? -1 : 1;

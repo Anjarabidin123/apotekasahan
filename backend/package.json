@@ -2,16 +2,25 @@
   "name": "simaaf-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Backend SIMAAF. Folder src/bisnis berisi logika bisnis (Dio). Kerangka server, auth, dan koneksi DB menyusul dari Charlene.",
-  "main": "src/bisnis/index.js",
-  "engines": { "node": ">=18" },
+  "description": "Backend SIMAAF. src/bisnis = logika bisnis (Dio), src/app.js + src/server.js = server utama (Charlene).",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "db:migrate:v1-arsip": "node --env-file-if-exists=.env db/migrate.js",
+    "db:migrate:supabase": "node --env-file-if-exists=.env db/migrateSupabase.js",
+    "job:risiko": "node --env-file-if-exists=.env src/jobs/risikoMalam.js",
     "test": "node --test",
     "dev:bisnis": "node src/bisnis/devServer.js"
   },
   "dependencies": {
+    "cors": "^2.8.6",
     "express": "^4.21.2",
-    "joi": "^17.13.3"
+    "joi": "^17.13.3",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "supertest": "^7.0.0"

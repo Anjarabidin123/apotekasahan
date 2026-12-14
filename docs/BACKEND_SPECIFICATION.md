@@ -42,10 +42,10 @@ Data master kategori obat (`{ id, nama, jenis, stok_minimum }`), daftar folder r
 ### 2.5 Pengingat Retur, Pemusnahan, Prioritas Jual & Dokumen BAP
 Halaman Pengingat & Retur mengonsumsi pengelompokan batch aktif (`bisaDiretur`, `mendesakRetur`, `lewatBatasRetur`, `mendekatiKedaluwarsa`, `stokMenipis`) beserta kontak PIC distributor (`telepon` / WhatsApp) dan profil sarana apotek untuk cetak Berita Acara Pengembalian (BAP).
 
-Selain pengingat, tindakan batch berikut perlu dicatat ke riwayat transaksi/audit di backend:
-- **Proses Retur (`prosesRetur`)**: Mengurangi stok batch, mengubah status ke `sudah_diretur` jika stok menjadi `0`, lalu menyimpan log ke `return_logs` (`nama_distributor`, `jumlah_diretur`, `nilai_retur`, `catatan`, `petugas`, `tanggal`) serta log perubahan stok.
-- **Catat Dibuang / Pemusnahan (`catatDibuangBatch`)**: Mencatat pemusnahan batch kedaluwarsa yang lewat batas retur ke `disposal_logs` (`jumlah_dibuang`, `nilai_dibuang`, `alasan`, `petugas`, `tanggal`) dan log stok.
-- **Prioritas Jual (`tandaiPrioritasJual`)**: Menandai `prioritas_jual = true` beserta `prioritas_jual_pada` pada batch lewat batas retur yang belum kedaluwarsa, serta mengurangi stok dan mencatat log jika ada unit terjual.
+Selain pengingat, tindakan batch berikut sudah terhubung dengan endpoint backend:
+- **Proses Retur (`catatReturBatch` / `POST /retur` & `GET /retur`)**: Mengurangi stok batch, mengubah status ke `sudah_diretur` jika stok menjadi `0`, lalu menyimpan log ke `return_logs` (`nama_distributor`, `jumlah_diretur`, `nilai_retur`, `catatan`, `petugas`, `tanggal`) serta log perubahan stok.
+- **Catat Dibuang / Pemusnahan (`catatDibuangBatch` / `POST /batches/:id/buang` & `GET /pembuangan`)**: Mencatat pemusnahan batch kedaluwarsa yang lewat batas retur ke `disposal_logs` (`jumlah_dibuang`, `nilai_dibuang`, `alasan`, `petugas`, `tanggal`) dan log stok.
+- **Prioritas Jual (`tandaiPrioritasJual` / `PATCH /batches/:id/prioritas-jual`)**: Menandai `prioritas_jual = true` pada batch lewat batas retur yang belum kedaluwarsa, serta mengurangi stok dan mencatat log jika ada unit terjual.
 
 ### 2.6 Stok Opname (Satuan & Impor Massal)
 Halaman Stok Opname kini berfokus murni pada input pemeriksaan fisik rak satuan (`/penyesuaian-stok`) dan mode **Impor Dokumen / Migrasi** (`terapkanOpnameMassal`):
@@ -67,26 +67,23 @@ Selain parameter operasional (`tanggal_acuan`, `stok_minimum_default`, `batas_ke
 - **Panduan SOP CDOB**: Daftar urutan langkah SOP yang dapat ditambah, diubah, digeser, maupun dihapus (`[{ id, teks }]`)
 - **Ekspor / Impor Cadangan JSON**: Bundel struktur data inti apotek (`profile`, `settings`, `distributors`, `kategori`, `sop_steps`, `karyawan_settings_access`, `batches`, `logs`, `return_logs`, `disposal_logs`, `default_page`, `privacy_mode`) untuk pemulihan
 
-### 2.9 Laporan & Audit Terpadu serta Ekspor Dokumen
-Menu **Laporan & Audit** (`LaporanAuditPage.jsx`) menggabungkan 3 catatan riwayat lintas seluruh batch (`stock_logs`, `return_logs`, `disposal_logs`) serta ringkasan stok & retur per distributor PBF:
+### 2.9 Laporan & Audit Terpadu, Cek Risiko AI & Ekspor Dokumen
+Menu **Laporan & Audit** (`LaporanAuditPage.jsx`) menggabungkan 3 catatan riwayat lintas seluruh batch (`GET /penyesuaian-stok`, `GET /retur`, `GET /pembuangan`) serta ringkasan stok & retur per distributor PBF:
 - Mendukung filter kategori (`semua`, `opname`, `retur`, `pemusnahan`, `penjualan`), pencarian teks (`obat`, `batch`, `PBF`, `alasan`, `petugas`), filter petugas (`pemilik` / `karyawan`), dampak stok (`berkurang`, `bertambah`, `tetap`), dan rentang tanggal (`YYYY-MM-DD`).
-- Karena saat ini backend baru menyediakan riwayat per satu batch (`/batches/:id/penyesuaian`), dibutuhkan endpoint riwayat audit global lintas batch serta log retur & pemusnahan.
+- Menu **Cek Risiko AI** (`PrediksiRisiko.jsx`) memanggil `predictBatchRisk` untuk simulasi skor kedaluwarsa batch melalui layanan AI (`/predict`), melengkapi tombol hitung ulang risiko (`/risiko/hitung-ulang`).
 - Komponen ekspor dokumen (`ExportButtonsBar`, dipakai di dialog `Ekspor` Beranda dan `Laporan & Audit`) menyediakan pilihan `PDF`, `Word (.docx)`, `Excel (.xls)`, `XLSX`, `CSV`, `JSON`, dan `Cetak`. Format `CSV` sudah berjalan penuh di klien, sedangkan format lainnya disiapkan untuk integrasi generator dokumen di backend (bila diproses server).
 
 ---
 
 ## 3. Ringkasan State yang Masih Bersifat Lokal (Fallback Klien)
 
-Selama endpoint terkait belum disambungkan ke backend, frontend mempertahankan persistensi sementara pada `localStorage` dengan daftar kunci berikut:
+Selama endpoint terkait belum disambungkan ke backend (termasuk saat memakai mode `VITE_USE_MOCK=false` lewat `liveApi.js`), frontend mempertahankan persistensi pada `localStorage` dengan daftar kunci berikut:
 
-| Kunci `localStorage` | Cakupan Data | Catatan Penggabungan |
+| Kunci `localStorage` | Cakupan Data | Status Sinkronisasi Backend |
 |---|---|---|
-| `simaaf_karyawan_settings_access` | Matriks 10 izin sub-menu Pengaturan untuk Karyawan | Perlu endpoint konfigurasi izin & sinkronisasi otorisasi role `karyawan` |
-| `simaaf_return_logs` & `simaaf_disposal_logs` | Riwayat transaksi retur ke PBF & catatan pemusnahan obat | Perlu tabel/endpoint riwayat global untuk menu Laporan & Audit |
-| `simaaf_stock_logs` | Log perubahan stok opname, migrasi massal, & aksi batch lintas batch | Perlu endpoint riwayat audit global lintas batch (tidak hanya per `:id`) |
-| `simaaf_profile` & `simaaf_logo_url` | Identitas sarana apotek (tanpa `nib`) & gambar logo (data URI/URL) | Perlu penyimpanan profil & berkas/aset logo di backend |
-| `simaaf_kategori` | Daftar golongan kategori obat | Dapat digabung ke master kategori / relasi tabel obat |
-| `simaaf_sop_steps` | Daftar langkah panduan SOP CDOB | Perlu endpoint konfigurasi teks/urutan SOP per apotek |
-| `simaaf_rack_folders` & `simaaf_batch_folder_map` | Daftar folder lokasi rak & relasi ID batch | Opsional disinkronkan sebagai atribut lokasi rak pada batch |
-| `simaaf_calendar_notes` | Pengingat & penanda merah harian pada kalender | Opsional disinkronkan sebagai agenda kerja apotek |
-| `simaaf_default_page`, `simaaf_privacy_mode`, `simaaf_mobile_queue_first`, `simaaf_stok_groupby`, `simaaf_ai_config` | Preferensi antarmuka pengguna & token AI opsional | Bersifat preferensi per-perangkat; tidak wajib disimpan di server |
+| `simaaf_karyawan_settings_access` | Matriks 10 izin sub-menu Pengaturan untuk Karyawan | Masih lokal di browser (`liveApi.js` & mock); belum ada endpoint khusus `/pengaturan/akses-karyawan` |
+| `simaaf_profile`, `simaaf_kategori`, `simaaf_sop_steps` | Profil sarana apotek, kategori obat, & panduan SOP CDOB | Sudah tersambung di backend (`/pengaturan/profil`, `/pengaturan/kategori`, `/pengaturan/sop`) |
+| `simaaf_logo_url` | Gambar logo kustom apotek (data URI/URL) | Disimpan lokal di browser |
+| `simaaf_rack_folders` & `simaaf_batch_folder_map` | Daftar folder lokasi rak & relasi ID batch | Disimpan lokal di browser |
+| `simaaf_calendar_notes` | Pengingat & penanda merah harian pada kalender | Disimpan lokal di browser |
+| `simaaf_default_page`, `simaaf_privacy_mode`, `simaaf_mobile_queue_first`, `simaaf_stok_groupby`, `simaaf_ai_config` | Preferensi antarmuka pengguna & token AI opsional | Preferensi per-perangkat (lokal browser) |

@@ -39,6 +39,8 @@ coding-rules/
 .env
 .env.*
 !.env.example
+HANDOFF_TEKNIS_FULLSTACK_SUPABASE.docx
+*HANDOFF*SUPABASE*.docx
 *.local
 *.local.*
 local.settings.json

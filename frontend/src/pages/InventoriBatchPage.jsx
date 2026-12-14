@@ -164,7 +164,7 @@ export function InventoriBatchPage({
 
   const obatMap = useMemo(() => {
     const map = new Map();
-    obatList.forEach((o) => map.set(Number(o.id), o));
+    obatList.forEach((o) => map.set(String(o.id), o));
     return map;
   }, [obatList]);
 

@@ -79,7 +79,7 @@ export function PenyesuaianStokPage({ preselectedBatch, onDataChanged }) {
     }
   };
 
-  const selectedBatch = batches.find((b) => b.id === Number(selectedBatchId));
+  const selectedBatch = batches.find((b) => String(b.id) === String(selectedBatchId));
 
   const filteredBatches = batches.filter((b) => {
     if (!searchQuery.trim()) return true;
@@ -98,7 +98,7 @@ export function PenyesuaianStokPage({ preselectedBatch, onDataChanged }) {
 
   const handleBatchChange = (batchId) => {
     setSelectedBatchId(batchId);
-    const b = batches.find((x) => x.id === Number(batchId));
+    const b = batches.find((x) => String(x.id) === String(batchId));
     if (b) {
       setJumlahFisik(b.jumlah_saat_ini);
     }
@@ -226,7 +226,7 @@ export function PenyesuaianStokPage({ preselectedBatch, onDataChanged }) {
       const matched = batches.find(
         (b) =>
           (noLower && String(b.nomor_batch || '').trim().toLowerCase() === noLower) ||
-          (Number(b.obat_id) === Number(it.obat_id) &&
+          (String(b.obat_id) === String(it.obat_id) &&
             String(b.nama_obat || '').toLowerCase() === String(it.nama_obat || '').toLowerCase() &&
             String(b.tanggal_kedaluwarsa || '') === String(it.tanggal_kedaluwarsa || ''))
       );

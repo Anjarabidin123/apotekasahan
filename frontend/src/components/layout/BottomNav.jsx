@@ -8,6 +8,7 @@ import {
   CalendarDays,
   FileBarChart2,
   Settings,
+  ShieldAlert,
   LayoutGrid,
   ChevronRight,
 } from 'lucide-react';
@@ -39,6 +40,12 @@ export function BottomNav({ activePage, setActivePage, urgentCount = 0 }) {
 
   const moreItems = [
     {
+      id: 'prediksi-risiko',
+      label: 'Cek Risiko AI',
+      desc: 'Simulasi prediksi risiko kedaluwarsa',
+      icon: ShieldAlert,
+    },
+    {
       id: 'laporan',
       label: 'Laporan & Audit',
       desc: 'Riwayat opname, retur & pemusnahan',
@@ -59,7 +66,11 @@ export function BottomNav({ activePage, setActivePage, urgentCount = 0 }) {
   ];
 
   const isMoreActive =
-    !isAdmin && (activePage === 'laporan' || activePage === 'kalender' || activePage === 'pengaturan');
+    !isAdmin &&
+    (activePage === 'prediksi-risiko' ||
+      activePage === 'laporan' ||
+      activePage === 'kalender' ||
+      activePage === 'pengaturan');
 
   return (
     <>

@@ -41,7 +41,7 @@ function classifyStockLog(log) {
 }
 
 function buildUnifiedAuditRecords(stockLogs, returnLogs, disposalLogs, batches) {
-  const batchById = new Map((batches || []).map((b) => [Number(b.id), b]));
+  const batchById = new Map((batches || []).map((b) => [String(b.id), b]));
   const remainingReturns = [...(returnLogs || [])];
   const remainingDisposals = [...(disposalLogs || [])];
 
@@ -50,7 +50,7 @@ function buildUnifiedAuditRecords(stockLogs, returnLogs, disposalLogs, batches) 
     const logTime = String(log.tanggal || log.waktu || '').slice(0, 16);
     const idx = pool.findIndex(
       (entry) =>
-        Number(entry.batch_id) === Number(log.batch_id) &&
+        String(entry.batch_id) === String(log.batch_id) &&
         Number(entry[qtyField] || 0) === absSelisih &&
         (!logTime || String(entry.tanggal || '').slice(0, 16) === logTime)
     );
@@ -61,7 +61,7 @@ function buildUnifiedAuditRecords(stockLogs, returnLogs, disposalLogs, batches) 
 
   const records = (stockLogs || []).map((log, index) => {
     const category = classifyStockLog(log);
-    const batch = batchById.get(Number(log.batch_id));
+    const batch = batchById.get(String(log.batch_id));
     let namaDistributor = batch?.nama_distributor || '-';
     let nilaiEstimasi = Math.abs(Number(log.selisih) || 0) * (batch?.harga_beli_satuan || 0);
 

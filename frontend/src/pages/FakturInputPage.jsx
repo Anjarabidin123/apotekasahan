@@ -129,7 +129,7 @@ export function FakturInputPage({ onBatchSaved }) {
     updated[index][field] = value;
 
     if (field === 'obat_id') {
-      const selected = obatList.find((o) => o.id === Number(value));
+      const selected = obatList.find((o) => String(o.id) === String(value));
       if (selected) {
         updated[index].nama_obat = selected.nama;
         updated[index].satuan = selected.satuan;

@@ -1,38 +1,52 @@
 'use strict';
 
-// Uji bentuk SQL saja (pool palsu). Uji ke Neon sungguhan menunggu migration Charlene.
+// Uji bentuk SQL repository PostgreSQL terhadap skema Supabase (`batch_stok`, `distributor`, `obat`, `transaksi_keluar`, `retur`).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buatRepoPostgres } = require('../../src/bisnis/repositories/postgres');
 
 function poolPalsu() {
   const log = [];
-  const client = { query: async (t, p) => (log.push({ t: t.trim(), p, via: 'client' }), { rows: [] }), release: () => log.push({ t: 'RELEASE' }) };
-  return { log, query: async (t, p) => (log.push({ t: t.trim(), p, via: 'pool' }), { rows: [] }), connect: async () => client };
+  const client = {
+    query: async (t, p) => (log.push({ t: t.trim(), p, via: 'client' }), { rows: [] }),
+    release: () => log.push({ t: 'RELEASE' }),
+  };
+  return {
+    log,
+    query: async (t, p) => (log.push({ t: t.trim(), p, via: 'pool' }), { rows: [] }),
+    connect: async () => client,
+  };
 }
 
-test('daftarBatch menyusun WHERE + parameter berurutan', async () => {
+test('daftarBatch menyusun WHERE + parameter berurutan pada skema Supabase batch_stok', async () => {
   const pool = poolPalsu();
-  await buatRepoPostgres(pool).daftarBatch({ distributor_id: 3, ids: [1, 2], hanya_aktif: true });
+  await buatRepoPostgres(pool).daftarBatch({ distributor_id: 'D03', ids: ['B00001', 'B00002'], hanya_aktif: true });
   const { t, p } = pool.log[0];
-  assert.match(t, /WHERE b\.distributor_id = \$1 AND b\.id = ANY\(\$2::int\[\]\) AND b\.jumlah_saat_ini > 0/);
-  assert.deepEqual(p, [3, [1, 2]]);
+  assert.match(t, /FROM batch_stok b/);
+  assert.match(t, /transaksi_keluar/);
+  assert.match(t, /WHERE COALESCE\(b\.dist_id, o\.dist_id\) = \$1 AND b\.batch_id = ANY\(\$2::varchar\[\]\) AND b\.sisa_akhir > 0/);
+  assert.deepEqual(p, ['D03', ['B00001', 'B00002']]);
 });
 
-test('perbaruiBatch hanya mengizinkan kolom yang dikenal', async () => {
+test('perbaruiBatch hanya mengizinkan kolom yang dikenal dan menyinkronkan status_aktif', async () => {
   const pool = poolPalsu();
-  await buatRepoPostgres(pool).perbaruiBatch(7, { jumlah_saat_ini: 5, 'id; DROP TABLE batch': 1, nilai_total: 10 });
+  await buatRepoPostgres(pool).perbaruiBatch('B00007', { jumlah_saat_ini: 5, 'id; DROP TABLE batch_stok': 1, nilai_total: 10 });
   const { t, p } = pool.log[0];
-  assert.equal(t, 'UPDATE batch SET jumlah_saat_ini = $2, nilai_total = $3, updated_at = NOW() WHERE id = $1');
-  assert.deepEqual(p, [7, 5, 10]);
+  assert.equal(t, 'UPDATE batch_stok SET sisa_akhir = $2, nilai_total = $3, status_aktif = $4, updated_at = NOW() WHERE batch_id = $1');
+  assert.deepEqual(p, ['B00007', 5, 10, true]);
+
+  pool.log.length = 0;
+  await buatRepoPostgres(pool).perbaruiBatch('B00007', { jumlah_saat_ini: 0, status_retur: 'sudah_diretur' });
+  assert.equal(pool.log[0].t, 'UPDATE batch_stok SET sisa_akhir = $2, status_retur = $3, status_aktif = $4, updated_at = NOW() WHERE batch_id = $1');
+  assert.deepEqual(pool.log[0].p, ['B00007', 0, 'sudah_diretur', false]);
 });
 
-test('transaksi: BEGIN/COMMIT di client yang sama, ROLLBACK saat gagal', async () => {
+test('transaksi: BEGIN/COMMIT di client yang sama, FOR UPDATE OF b pada ambilBatch, ROLLBACK saat gagal', async () => {
   const pool = poolPalsu();
   const repo = buatRepoPostgres(pool);
-  await repo.transaksi(async (tx) => tx.ambilBatch(1, { kunci: true }));
+  await repo.transaksi(async (tx) => tx.ambilBatch('B00001', { kunci: true }));
   assert.deepEqual(pool.log.map((l) => l.t.split(/\s+/)[0]), ['BEGIN', 'SELECT', 'COMMIT', 'RELEASE']);
-  assert.match(pool.log[1].t, /FOR UPDATE OF b$/);
+  assert.match(pool.log[1].t, /WHERE b\.batch_id = \$1 FOR UPDATE OF b$/);
   assert.equal(pool.log[1].via, 'client');
 
   pool.log.length = 0;

@@ -5,6 +5,7 @@ const { buatLayananPengaturan } = require('./services/pengaturan');
 const { buatLayananRisiko } = require('./services/risiko');
 const { buatLayananBatchMasuk } = require('./services/batchMasuk');
 const { buatLayananPenyesuaian } = require('./services/penyesuaianStok');
+const { buatLayananTindakanStok } = require('./services/tindakanStok');
 const { buatLayananLaporan } = require('./services/laporan');
 
 /**
@@ -40,6 +41,7 @@ function buatBisnis({ repo, prediksi, konfigurasi, logger = console, jalankanLat
   ctx.risiko = buatLayananRisiko(ctx);
   ctx.batchMasuk = buatLayananBatchMasuk(ctx);
   ctx.penyesuaian = buatLayananPenyesuaian(ctx);
+  ctx.tindakanStok = buatLayananTindakanStok(ctx);
   ctx.laporan = buatLayananLaporan(ctx);
 
   return {
@@ -48,12 +50,15 @@ function buatBisnis({ repo, prediksi, konfigurasi, logger = console, jalankanLat
     risiko: ctx.risiko,
     batchMasuk: ctx.batchMasuk,
     penyesuaian: ctx.penyesuaian,
+    tindakanStok: ctx.tindakanStok,
     laporan: ctx.laporan,
   };
 }
 
 module.exports = {
   buatBisnis,
+  ...require('./domain/id'),
+  ...require('./services/penjadwalRisiko'),
   ...require('./adapters/prediksi'),
   ...require('./repositories/inMemory'),
   ...require('./repositories/postgres'),
