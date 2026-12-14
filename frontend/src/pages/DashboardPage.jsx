@@ -42,6 +42,7 @@ export function DashboardPage({
 }) {
   const { user } = useAuth();
   const [summary, setSummary] = useState(null);
+  const [analisisDs, setAnalisisDs] = useState(null);
   const [batches, setBatches] = useState([]);
   const [pengingat, setPengingat] = useState({
     bisaDiretur: [],
@@ -88,12 +89,14 @@ export function DashboardPage({
     }
     setError(null);
     try {
-      const [summaryRes, pengingatRes, batchesRes] = await Promise.all([
+      const [summaryRes, pengingatRes, batchesRes, analisisRes] = await Promise.all([
         api.getDashboardSummary(),
         api.getPengingat(),
-        api.getBatches()
+        api.getBatches(),
+        api.getDashboardAnalisisDs().catch(() => null),
       ]);
       if (summaryRes?.data) setSummary(summaryRes.data);
+      if (analisisRes?.data) setAnalisisDs(analisisRes.data);
       if (pengingatRes?.data) setPengingat(pengingatRes.data);
       if (pengingatRes?.ringkasan) setRingkasan(pengingatRes.ringkasan);
       if (Array.isArray(batchesRes?.data)) setBatches(batchesRes.data);
@@ -1057,7 +1060,52 @@ export function DashboardPage({
             )}
           </section>
 
-          <section className="hidden md:block lg:order-4 surface-elevated p-4 space-y-2.5">
+          {analisisDs && (analisisDs.temuan_utama?.length > 0 || analisisDs.rekomendasi_aksi?.length > 0) && (
+            <section className="lg:order-4 surface-elevated p-4 space-y-3" data-testid="dashboard-analisis-ds">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Temuan &amp; Rekomendasi Analisis
+                </h3>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Data Science
+                </span>
+              </div>
+
+              {analisisDs.temuan_utama?.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    Temuan Utama
+                  </p>
+                  <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+                    {analisisDs.temuan_utama.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {analisisDs.rekomendasi_aksi?.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    Rekomendasi Aksi
+                  </p>
+                  <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+                    {analisisDs.rekomendasi_aksi.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 mt-0.5 shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className="hidden md:block lg:order-5 surface-elevated p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold text-slate-900">
                 Halaman Awal Aplikasi

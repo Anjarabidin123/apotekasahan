@@ -31,6 +31,20 @@ function sanitizeUser(user) {
   };
 }
 
+function mapCalendarNoteFromApi(c) {
+  if (!c) return null;
+  return {
+    id: c.id,
+    date: String(c.tanggal || c.date || '').slice(0, 10),
+    text: c.teks ?? c.text ?? '',
+    category: c.kategori || c.category || 'merah',
+    done: Boolean(c.selesai ?? c.done),
+    petugas: c.petugas || 'Petugas Apotek',
+    createdAt: c.created_at || c.createdAt || new Date().toISOString(),
+    updatedAt: c.updated_at || c.updatedAt || null,
+  };
+}
+
 function mapBatchFromApi(b) {
   if (!b) return null;
   const qty = Number(b.jumlah_saat_ini ?? 0);
@@ -421,6 +435,59 @@ export function buatLiveApi({
           tindakan_segera: d.tindakan_segera || [],
         },
       };
+    },
+
+    async getDashboardAnalisisDs() {
+      const res = await apiRequest('/dashboard/analisis-ds');
+      const d = res.data || {};
+      return {
+        sukses: true,
+        data: {
+          tanggal_acuan: d.tanggal_acuan || INITIAL_SETTINGS.tanggal_acuan,
+          temuan_utama: Array.isArray(d.temuan_utama) ? d.temuan_utama : [],
+          rekomendasi_aksi: Array.isArray(d.rekomendasi_aksi) ? d.rekomendasi_aksi : [],
+          metrik: d.metrik || null,
+        },
+      };
+    },
+
+    // ---- Catatan harian kalender ----
+    async getCalendarNotes(params = {}) {
+      const res = await apiRequest('/kalender/catatan', { query: params });
+      return (res.data || []).map(mapCalendarNoteFromApi);
+    },
+
+    async createCalendarNote({ date, text, category = 'merah', done = false }) {
+      const res = await apiRequest('/kalender/catatan', {
+        method: 'POST',
+        body: {
+          tanggal: date,
+          teks: text,
+          kategori: category,
+          selesai: Boolean(done),
+        },
+      });
+      return { sukses: true, data: mapCalendarNoteFromApi(res.data) };
+    },
+
+    async updateCalendarNote(id, patch = {}) {
+      const body = {};
+      if (patch.date !== undefined) body.tanggal = patch.date;
+      if (patch.text !== undefined) body.teks = patch.text;
+      if (patch.category !== undefined) body.kategori = patch.category;
+      if (patch.done !== undefined) body.selesai = Boolean(patch.done);
+      const res = await apiRequest(`/kalender/catatan/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body,
+      });
+      return { sukses: true, data: mapCalendarNoteFromApi(res.data) };
+    },
+
+    async deleteCalendarNote(id) {
+      const res = await apiRequest(`/kalender/catatan/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      return { sukses: true, data: res.data };
     },
 
     // ---- Pengaturan operasional & profil/kategori/SOP ----

@@ -94,6 +94,30 @@ test('GET /dashboard/ringkasan konsisten dengan /batches', async () => {
   assert.equal(dash.body.data.total_nilai_persediaan, tabel.body.meta.agregasi.total_nilai);
 });
 
+test('GET /dashboard/analisis-ds: 401 tanpa login, 403 karyawan, 200 admin konsisten dengan ringkasan & aman saat kosong', async () => {
+  const { app } = buatApp();
+  await request(app).get('/api/v1/dashboard/analisis-ds').expect(401);
+  await request(app).get('/api/v1/dashboard/analisis-ds').set('X-Peran', 'karyawan').expect(403);
+
+  const dash = await request(app).get('/api/v1/dashboard/ringkasan').set('X-Peran', 'admin').expect(200);
+  const ds = await request(app).get('/api/v1/dashboard/analisis-ds').set('X-Peran', 'admin').expect(200);
+  assert.equal(ds.body.sukses, true);
+  assert.equal(ds.body.data.tanggal_acuan, dash.body.data.tanggal_acuan);
+  assert.ok(Array.isArray(ds.body.data.temuan_utama) && ds.body.data.temuan_utama.length > 0);
+  assert.ok(Array.isArray(ds.body.data.rekomendasi_aksi) && ds.body.data.rekomendasi_aksi.length > 0);
+  assert.equal(ds.body.data.metrik.total_batch_aktif, dash.body.data.total_batch_aktif);
+  assert.equal(ds.body.data.metrik.jumlah_batch_berisiko, dash.body.data.jumlah_batch_berisiko_tinggi);
+  assert.equal(ds.body.data.metrik.total_nilai_persediaan, dash.body.data.total_nilai_persediaan);
+
+  // Skenario data kosong (tidak boleh menghasilkan NaN atau crash)
+  const { app: appKosong } = buatApp({ data: { pengaturan: { tanggal_acuan: '2026-10-31' }, batch: [], obat: [], distributor: [], aturan_retur: [] } });
+  const kosong = await request(appKosong).get('/api/v1/dashboard/analisis-ds').set('X-Peran', 'admin').expect(200);
+  assert.equal(kosong.body.data.metrik.total_batch_aktif, 0);
+  assert.equal(kosong.body.data.metrik.persen_nilai_retur_singkat, 0);
+  assert.ok(kosong.body.data.temuan_utama.length > 0);
+  assert.ok(kosong.body.data.rekomendasi_aksi.length > 0);
+});
+
 test('POST /risiko/hitung-ulang (admin)', async () => {
   const { app } = buatApp();
   const r = await request(app).post('/api/v1/risiko/hitung-ulang').set('X-Peran', 'admin').send({}).expect(200);
