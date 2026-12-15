@@ -90,6 +90,32 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
     rendah: 'Risiko Rendah',
     belum_tersedia: 'Belum Tersedia',
   }[status] || status.replace(/_/g, ' '));
+  const warnaStatusRisiko = {
+    tinggi: '#f43f5e',
+    sedang: '#f59e0b',
+    rendah: '#10b981',
+    belum_tersedia: '#94a3b8',
+  };
+  const totalBatchStatusRisiko = distribusiStatusRisiko.reduce(
+    (total, item) => total + Math.max(0, Number(item.jumlah_batch) || 0),
+    0,
+  );
+  let batasPieSebelumnya = 0;
+  const irisanStatusRisiko = distribusiStatusRisiko
+    .map((item) => {
+      const jumlah = Math.max(0, Number(item.jumlah_batch) || 0);
+      const persentase = totalBatchStatusRisiko > 0 ? (jumlah / totalBatchStatusRisiko) * 100 : 0;
+      const irisan = {
+        ...item,
+        jumlah,
+        persentase,
+        mulai: batasPieSebelumnya,
+        akhir: batasPieSebelumnya + persentase,
+      };
+      batasPieSebelumnya = irisan.akhir;
+      return irisan;
+    })
+    .filter((item) => item.jumlah > 0);
 
   return (
     <div className="space-y-3">
@@ -207,31 +233,56 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
             Belum ada data batch.
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-left text-slate-500">
-                  <th scope="col" className="px-3 py-2 font-bold">Status Risiko</th>
-                  <th scope="col" className="px-3 py-2 text-right font-bold">Jumlah Batch</th>
-                  <th scope="col" className="px-3 py-2 text-right font-bold">Persentase</th>
-                </tr>
-              </thead>
-              <tbody>
-                {distribusiStatusRisiko.map((item) => (
-                  <tr key={item.status_risiko} className="border-b border-slate-100 last:border-0">
-                    <th scope="row" className="px-3 py-2.5 text-left font-semibold capitalize text-slate-700">
-                      {labelStatusRisiko(item.status_risiko)}
-                    </th>
-                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-700">
-                      {new Intl.NumberFormat('id-ID').format(item.jumlah_batch)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-extrabold tabular-nums text-slate-900">
-                      {new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.persentase)}%
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-4 flex flex-col items-center gap-4">
+            {totalBatchStatusRisiko === 0 ? (
+              <p className="rounded-lg bg-slate-50 px-3 py-3 text-xs font-medium text-slate-500">
+                Belum ada batch dengan status risiko.
+              </p>
+            ) : (
+              <div
+                role="img"
+                aria-label={`Diagram pie status risiko dari ${new Intl.NumberFormat('id-ID').format(totalBatchStatusRisiko)} batch`}
+                className="relative h-40 w-40 shrink-0 rounded-full"
+                style={{
+                  background: `conic-gradient(${irisanStatusRisiko.map((item) => (
+                    `${warnaStatusRisiko[item.status_risiko] || '#64748b'} ${item.mulai}% ${item.akhir}%`
+                  )).join(', ')})`,
+                }}
+              >
+                {irisanStatusRisiko.map((item) => {
+                  const sudutTengah = ((item.mulai + item.akhir) / 2) * 3.6 - 90;
+                  const posisiLabel = (50 + 31 * Math.cos((sudutTengah * Math.PI) / 180));
+                  const posisiAtas = (50 + 31 * Math.sin((sudutTengah * Math.PI) / 180));
+                  return (
+                    <span
+                      key={item.status_risiko}
+                      aria-hidden="true"
+                      className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[9px] font-black tabular-nums text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+                      style={{ left: `${posisiLabel}%`, top: `${posisiAtas}%` }}
+                    >
+                      {new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(item.persentase)}%
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+            <ul className="w-full max-w-sm space-y-3">
+              {irisanStatusRisiko.map((item) => (
+                <li key={item.status_risiko} className="flex items-center justify-between gap-3 text-xs">
+                  <span className="flex min-w-0 items-center gap-2 font-semibold text-slate-700">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: warnaStatusRisiko[item.status_risiko] || '#64748b' }}
+                    />
+                    <span>{labelStatusRisiko(item.status_risiko)}</span>
+                  </span>
+                  <span className="shrink-0 text-right font-bold tabular-nums text-slate-900">
+                    {new Intl.NumberFormat('id-ID').format(item.jumlah)} batch
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </section>
