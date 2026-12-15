@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { usePwa } from '../context/PwaContext';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { PharmacySceneArtwork } from '../components/login/PharmacySceneArtwork';
 import { formatRupiah } from '../utils/formatters';
@@ -16,11 +17,13 @@ import {
   ShieldCheck,
   Plus,
   Minus,
-  RotateCcw
+  RotateCcw,
+  Download
 } from 'lucide-react';
 
 export function LoginPage({ onSuccess, logoUrl }) {
   const { login } = useAuth();
+  const { isInstalled, canNativeInstall, platform, triggerInstall } = usePwa();
   const [selectedRole, setSelectedRole] = useState('admin');
   const [email, setEmail] = useState('admin@apotek.local');
   const [password, setPassword] = useState('admin123');
@@ -438,6 +441,19 @@ export function LoginPage({ onSuccess, logoUrl }) {
                   {!loading && <ArrowRight className="w-4 h-4" />}
                 </button>
               </form>
+
+              {!isInstalled && (canNativeInstall || platform === 'ios') && (
+                <div className="pt-2.5 border-t border-slate-100 text-center">
+                  <button
+                    type="button"
+                    onClick={triggerInstall}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 hover:text-emerald-900 px-2.5 py-1 rounded-lg hover:bg-emerald-50 transition cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Pasang SIMAAF di perangkat</span>
+                  </button>
+                </div>
+              )}
             </div>
           </section>
         </div>

@@ -7,6 +7,7 @@ import {
   DEFAULT_KARYAWAN_SETTINGS_ACCESS,
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { usePwa } from '../context/PwaContext';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { SettingToggle } from '../components/pengaturan/SettingToggle';
 import { SopEditorPanel } from '../components/pengaturan/SopEditorPanel';
@@ -43,10 +44,21 @@ import {
   EyeOff,
   KeyRound,
   RefreshCw,
+  Smartphone,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 
 export function PengaturanPage({ onSettingsUpdated, currentLogoUrl, onLogoChange }) {
   const { isAdmin } = useAuth();
+  const {
+    isInstalled,
+    isOnline,
+    canNativeInstall,
+    needRefresh,
+    triggerInstall,
+    applyUpdate,
+  } = usePwa();
   const [selectedSection, setSelectedSection] = useState(null);
   const [menuSearch, setMenuSearch] = useState('');
   const [pbfSearch, setPbfSearch] = useState('');
@@ -444,11 +456,13 @@ export function PengaturanPage({ onSettingsUpdated, currentLogoUrl, onLogoChange
         items: [
           {
             id: 'preferensi',
-            label: 'Tampilan Mobile & Privasi',
-            subtitle: `${privacyMode ? 'Nominal tersembunyi' : 'Nominal tampil'} • Awal: ${defaultPageLabels[defaultPage] || (isAdmin ? 'Beranda' : 'Stok & Batch')}`,
+            label: 'Tampilan, Privasi & Aplikasi',
+            subtitle: `${privacyMode ? 'Nominal tersembunyi' : 'Nominal tampil'} • ${
+              isInstalled ? 'Terpasang di perangkat' : 'Browser web'
+            }`,
             icon: SlidersHorizontal,
             iconClass: 'bg-slate-100 text-slate-700 border-slate-200',
-            keywords: 'privasi sembunyikan rupiah mobile antrean beranda awal default tampilan',
+            keywords: 'privasi sembunyikan rupiah mobile antrean beranda awal default tampilan pwa install pasang offline aplikasi',
           },
           {
             id: 'ai',
@@ -1099,6 +1113,75 @@ export function PengaturanPage({ onSettingsUpdated, currentLogoUrl, onLogoChange
                     </button>
                   );
                 })}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Smartphone className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-bold text-slate-900">
+                      Aplikasi Perangkat (PWA)
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Buka SIMAAF langsung dari layar utama tanpa bilah alamat browser.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      isOnline
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        : 'bg-slate-100 border-slate-300 text-slate-700'
+                    }`}
+                  >
+                    {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+                    <span>{isOnline ? 'Online' : 'Offline'}</span>
+                  </span>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      isInstalled
+                        ? 'bg-teal-50 border-teal-200 text-teal-800'
+                        : 'bg-slate-100 border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {isInstalled ? 'Terpasang' : 'Web'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                {!isInstalled ? (
+                  <button
+                    type="button"
+                    data-testid="settings-pwa-install-btn"
+                    onClick={triggerInstall}
+                    className="btn-primary h-10 px-4 text-xs font-bold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{canNativeInstall ? 'Pasang Aplikasi' : 'Panduan Pasang di Perangkat'}</span>
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Aplikasi sudah berjalan dalam mode terpasang.</span>
+                  </span>
+                )}
+
+                {needRefresh && (
+                  <button
+                    type="button"
+                    onClick={applyUpdate}
+                    className="h-10 px-3.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Muat Ulang Versi Baru</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>

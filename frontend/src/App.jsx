@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import PrediksiRisiko from './components/PrediksiRisiko';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { PwaProvider, usePwa } from './context/PwaContext';
 import { Layout } from './components/layout/Layout';
+import { PwaInstallGuideModal } from './components/common/PwaInstallGuideModal';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FakturInputPage } from './pages/FakturInputPage';
@@ -15,7 +17,10 @@ import { api } from './services/api';
 
 function MainApp() {
   const { user, loading, isAdmin } = useAuth();
-  const [activePage, setActivePage] = useState(() => localStorage.getItem('simaaf_default_page') || 'dashboard');
+  const [activePage, setActivePage] = useState(() => {
+    const queryPage = new URLSearchParams(window.location.search).get('page');
+    return queryPage || localStorage.getItem('simaaf_default_page') || 'dashboard';
+  });
   const [pageHistory, setPageHistory] = useState([]);
   const [tanggalAcuan, setTanggalAcuan] = useState('2026-10-31');
   const [urgentReturCount, setUrgentReturCount] = useState(0);
@@ -231,10 +236,18 @@ function MainApp() {
   );
 }
 
+function PwaModalHost() {
+  const { showGuideModal, closeGuideModal, platform } = usePwa();
+  return <PwaInstallGuideModal isOpen={showGuideModal} onClose={closeGuideModal} platform={platform} />;
+}
+
 export default function App() {
   return (
-    <AuthProvider>
-      <MainApp />
-    </AuthProvider>
+    <PwaProvider>
+      <AuthProvider>
+        <MainApp />
+        <PwaModalHost />
+      </AuthProvider>
+    </PwaProvider>
   );
 }
