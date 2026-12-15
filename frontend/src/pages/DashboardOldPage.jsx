@@ -3,6 +3,14 @@ import { api, hitungSelisihHari, isBatchActive } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { StatusReturBadge } from '../components/common/StatusBadge';
 import { DashboardHeroIllustration, DashboardMobileAccent } from '../components/dashboard/DashboardHeroArtwork';
+import {
+  FakturQuickArtwork,
+  EksporQuickArtwork,
+  LaporanQuickArtwork,
+  KalenderQuickArtwork,
+  PengaturanQuickArtwork
+} from '../components/dashboard/QuickActionArtwork';
+import { ExportButtonsBar } from '../components/common/ExportButtonsBar';
 import { BatchActionModal } from '../components/retur/BatchActionModal';
 import { exportToExcelCsv } from '../utils/fileTools';
 import { formatRupiah } from '../utils/formatters';
@@ -14,18 +22,20 @@ import {
   EyeOff,
   RefreshCw,
   Plus,
-  Calendar,
   CheckCircle2,
   Download,
+  FileBarChart2,
   Search,
   Settings,
-  BarChart3
+  BarChart3,
+  X
 } from 'lucide-react';
 
 export function DashboardOldPage({
   onNavigateToPengingat,
   onNavigateToInventori,
   onNavigateToFaktur,
+  onNavigateToLaporan,
   onNavigateToKalender,
   onNavigateToPenyesuaian,
   onNavigateToPengaturan,
@@ -35,6 +45,7 @@ export function DashboardOldPage({
 }) {
   const { user } = useAuth();
   const [summary, setSummary] = useState(null);
+  const [analisisDs, setAnalisisDs] = useState(null);
   const [batches, setBatches] = useState([]);
   const [pengingat, setPengingat] = useState({
     bisaDiretur: [],
@@ -67,14 +78,12 @@ export function DashboardOldPage({
     () => localStorage.getItem('simaaf_default_page') || 'dashboard'
   );
   const [savedDefaultToast, setSavedDefaultToast] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
 
   useEffect(() => {
     loadDashboard();
   }, []);
 
-  /**
-   * Memuat ringkasan aset, daftar batch aktif, dan daftar pengingat secara paralel.
-   */
   const loadDashboard = async (isManualRefresh = false) => {
     if (isManualRefresh) {
       setRefreshing(true);
@@ -83,12 +92,14 @@ export function DashboardOldPage({
     }
     setError(null);
     try {
-      const [summaryRes, pengingatRes, batchesRes] = await Promise.all([
+      const [summaryRes, pengingatRes, batchesRes, analisisRes] = await Promise.all([
         api.getDashboardSummary(),
         api.getPengingat(),
-        api.getBatches()
+        api.getBatches(),
+        api.getDashboardAnalisisDs().catch(() => null),
       ]);
       if (summaryRes?.data) setSummary(summaryRes.data);
+      if (analisisRes?.data) setAnalisisDs(analisisRes.data);
       if (pengingatRes?.data) setPengingat(pengingatRes.data);
       if (pengingatRes?.ringkasan) setRingkasan(pengingatRes.ringkasan);
       if (Array.isArray(batchesRes?.data)) setBatches(batchesRes.data);
@@ -127,9 +138,6 @@ export function DashboardOldPage({
     }
   };
 
-  /**
-   * Menyusun antrean tindakan segera dari batch lewat batas retur, wajib retur, dan stok tipis.
-   */
   const actionQueue = useMemo(() => {
     const queue = [];
     const seenIds = new Set();
@@ -167,9 +175,6 @@ export function DashboardOldPage({
     return queue.slice(0, 3);
   }, [lewatBatasList, mendesakList, stokTipisList]);
 
-  /**
-   * Menentukan daftar batch yang ditampilkan pada tabel utama sesuai tab dan pencarian.
-   */
   const filteredTableItems = useMemo(() => {
     let source = activeBatches.map((b) => ({
       ...b,
@@ -273,17 +278,21 @@ export function DashboardOldPage({
   const quickActions = [
     {
       id: 'faktur',
-      label: 'Faktur Baru',
-      icon: Plus,
-      action: onNavigateToFaktur,
-      iconStyle: 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+      label: 'Faktur',
+      artwork: FakturQuickArtwork,
+      action: onNavigateToFaktur
     },
     {
       id: 'ekspor',
-      label: 'Ekspor CSV',
-      icon: Download,
-      action: () => handleExportTableCsv(),
-      iconStyle: 'bg-teal-50 text-teal-600 border-teal-200/80'
+      label: 'Ekspor',
+      artwork: EksporQuickArtwork,
+      action: () => setShowExportModal(true)
+    },
+    {
+      id: 'laporan',
+      label: 'Laporan',
+      artwork: LaporanQuickArtwork,
+      action: onNavigateToLaporan
     },
     {
       id: 'dashboard',
@@ -294,17 +303,15 @@ export function DashboardOldPage({
     },
     {
       id: 'kalender',
-      label: 'Kalender ED',
-      icon: Calendar,
-      action: onNavigateToKalender,
-      iconStyle: 'bg-amber-50 text-amber-600 border-amber-200/80'
+      label: 'Kalender',
+      artwork: KalenderQuickArtwork,
+      action: onNavigateToKalender
     },
     {
       id: 'pengaturan',
-      label: 'Pengaturan',
-      icon: Settings,
-      action: onNavigateToPengaturan,
-      iconStyle: 'bg-slate-100 text-slate-700 border-slate-200/80'
+      label: 'Setelan',
+      artwork: PengaturanQuickArtwork,
+      action: onNavigateToPengaturan
     }
   ];
 
@@ -312,7 +319,9 @@ export function DashboardOldPage({
     { id: 'dashboard', label: 'Dashboard' },
     { id: 'faktur', label: 'Input Faktur' },
     { id: 'inventori', label: 'Stok & Batch' },
-    { id: 'pengingat', label: 'Retur & ED' }
+    { id: 'pengingat', label: 'Retur & ED' },
+    { id: 'laporan', label: 'Laporan & Audit' },
+    { id: 'kalender', label: 'Kalender PBF' }
   ];
 
   return (
@@ -485,11 +494,20 @@ export function DashboardOldPage({
 
               <button
                 type="button"
-                onClick={handleExportTableCsv}
+                onClick={onNavigateToLaporan}
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-white bg-white/90 hover:bg-white text-slate-700 text-xs font-bold transition shadow-2xs active:scale-95"
               >
-                <Download className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Ekspor Excel</span>
+                <FileBarChart2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Laporan &amp; Audit</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowExportModal(true)}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-white bg-white/90 hover:bg-white text-slate-700 text-xs font-bold transition shadow-2xs active:scale-95"
+              >
+                <Download className="w-3.5 h-3.5 text-teal-600" />
+                <span>Ekspor</span>
               </button>
 
               <button
@@ -622,9 +640,10 @@ export function DashboardOldPage({
         </button>
       </section>
 
-      {/* Peluncur Cepat Menu untuk Mobile */}
-      <div className="grid grid-cols-5 gap-1.5 md:hidden">
+      {/* Peluncur Cepat 5 Tombol Bergambar Animasi untuk Mobile */}
+      <div className="grid grid-cols-5 gap-1 md:hidden">
         {quickActions.map((item) => {
+          const Artwork = item.artwork;
           const Icon = item.icon;
           return (
             <button
@@ -632,17 +651,21 @@ export function DashboardOldPage({
               type="button"
               data-testid={`quick-action-${item.id}`}
               onClick={item.action}
-              className="relative flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl bg-white border border-slate-200/85 shadow-[0_1px_4px_rgba(15,23,42,0.03)] active:scale-[0.97] transition"
+              className="group relative flex flex-col items-center justify-center gap-1 py-2 px-0.5 rounded-xl bg-white/95 border border-slate-200/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] hover:border-emerald-200 active:scale-[0.97] transition-all duration-200"
             >
               {item.badge && (
                 <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-600 text-white text-[9.5px] font-extrabold flex items-center justify-center border-2 border-[#edf5f0] tabular-nums shadow-2xs">
                   {item.badge}
                 </span>
               )}
-              <div className={`w-8 h-8 rounded-xl border flex items-center justify-center ${item.iconStyle}`}>
-                <Icon className="w-4 h-4" strokeWidth={2.2} />
-              </div>
-              <span className="text-[10.5px] font-bold text-slate-800 leading-tight text-center truncate w-full">
+              {Artwork ? (
+                <Artwork className="w-8 h-8 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5" />
+              ) : (
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.iconStyle || ''}`}>
+                  {Icon && <Icon className="h-4 w-4" />}
+                </span>
+              )}
+              <span className="text-[10px] font-bold text-slate-800 leading-tight text-center truncate w-full">
                 {item.label}
               </span>
             </button>
@@ -676,12 +699,12 @@ export function DashboardOldPage({
             </div>
           </div>
 
-          <div className="px-3.5 sm:px-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/80">
-            <div className="flex items-center gap-3.5 sm:gap-5 text-[11px] sm:text-xs overflow-x-auto no-scrollbar">
+          <div className="px-3 sm:px-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/80">
+            <div className="flex items-center gap-2.5 sm:gap-3 xl:gap-4 text-[11px] xl:text-xs overflow-x-auto no-scrollbar">
               {[
                 { id: 'semua', label: `Semua (${activeBatches.length})` },
                 { id: 'bisa_diretur', label: `Bisa Diretur (${bisaDireturList.length})` },
-                { id: 'lewat_batas', label: `Lewat Batas Retur (${lewatBatasList.length})` },
+                { id: 'lewat_batas', label: `Lewat Batas (${lewatBatasList.length})` },
                 { id: 'kedaluwarsa', label: `Dekat ED (${kedaluwarsaList.length})` },
                 { id: 'stok', label: `Stok Tipis (${stokTipisList.length})` }
               ].map((t) => (
@@ -711,55 +734,69 @@ export function DashboardOldPage({
           ) : (
             <>
               <div className="overflow-x-auto hidden sm:block">
-                <table className="w-full text-left text-xs border-collapse">
+                <table className="w-full text-left text-[11px] xl:text-[11.5px] border-collapse">
                   <thead>
-                    <tr className="bg-slate-100/70 border-b border-slate-200 text-slate-600 font-bold text-[11px]">
-                      <th className="py-2.5 pl-4 pr-2">Obat & Batch</th>
-                      <th className="py-2.5 px-2">Distributor</th>
-                      <th className="py-2.5 px-2">Tenggat</th>
-                      <th className="py-2.5 px-2 text-right">Stok & Nilai</th>
-                      <th className="py-2.5 px-2">Status</th>
-                      <th className="py-2.5 pl-2 pr-4 text-right">Aksi</th>
+                    <tr className="bg-slate-100/70 border-b border-slate-200 text-slate-600 font-bold text-[10px] xl:text-[10.5px]">
+                      <th className="py-2 pl-2.5 xl:pl-3 pr-1">Obat & Batch</th>
+                      <th className="py-2 px-1.5 hidden xl:table-cell">Distributor</th>
+                      <th className="py-2 px-1 xl:px-1.5">Tenggat</th>
+                      <th className="py-2 pl-1 pr-2 xl:pr-3 text-right">Stok & Nilai</th>
+                      <th className="py-2 px-1.5 xl:px-2 text-center">Status</th>
+                      <th className="py-2 pl-1.5 pr-2.5 xl:pr-3 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredTableItems.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50/90 transition-colors">
-                        <td className="py-3 pl-4 pr-2 min-w-[145px] max-w-[180px]">
-                          <p className="font-bold text-slate-900 leading-snug line-clamp-2">
+                        <td className="py-2.5 pl-2.5 xl:pl-3 pr-1 min-w-[92px] max-w-[112px] xl:max-w-[140px]">
+                          <p className="font-bold text-slate-900 leading-snug line-clamp-2 text-[11px] xl:text-[11.5px]">
                             {item.nama_obat}
                           </p>
-                          <span className="font-mono text-[11px] font-medium text-slate-500">
+                          <span className="font-mono text-[10px] xl:text-[10.5px] font-medium text-slate-500 block truncate">
                             {item.nomor_batch}
                           </span>
+                          <span
+                            className="xl:hidden text-[9.5px] text-slate-500 block truncate"
+                            title={item.nama_distributor}
+                          >
+                            {item.nama_distributor}
+                          </span>
                         </td>
-                        <td className="py-3 px-2 text-slate-600 max-w-[105px] truncate" title={item.nama_distributor}>
+                        <td className="py-2.5 px-1.5 text-slate-600 max-w-[82px] truncate hidden xl:table-cell text-[11px]" title={item.nama_distributor}>
                           {item.nama_distributor}
                         </td>
-                        <td className="py-3 px-2 whitespace-nowrap tabular-nums">
-                          <span className="font-semibold text-slate-800 block text-[11px]">
-                            {item.batas_retur ? `Retur: ${item.batas_retur}` : 'Tanpa Retur'}
+                        <td className="py-2.5 px-1 xl:px-1.5 whitespace-nowrap tabular-nums">
+                          <span className="font-semibold text-slate-800 block text-[10px] xl:text-[10.5px]">
+                            {item.batas_retur ? (
+                              <>
+                                <span className="xl:hidden">Ret </span>
+                                <span className="hidden xl:inline">Retur: </span>
+                                {item.batas_retur}
+                              </>
+                            ) : (
+                              'Tanpa Retur'
+                            )}
                           </span>
-                          <span className="text-[11px] text-slate-500">
-                            ED: {item.tanggal_kedaluwarsa}
+                          <span className="text-[10px] xl:text-[10.5px] text-slate-500">
+                            ED {item.tanggal_kedaluwarsa}
                           </span>
                         </td>
-                        <td className="py-3 px-2 text-right whitespace-nowrap tabular-nums">
-                          <span className="font-bold text-slate-950 block">
+                        <td className="py-2.5 pl-1 pr-2 xl:pr-3 text-right whitespace-nowrap tabular-nums">
+                          <span className="font-bold text-slate-950 block text-[10.5px] xl:text-[11px]">
                             {hideValue ? '••••••' : formatRupiah(item.nilai_total)}
                           </span>
-                          <span className="text-[11px] font-semibold text-slate-500">
+                          <span className="text-[10px] xl:text-[10.5px] font-semibold text-slate-500">
                             {item.jumlah_saat_ini ?? 0} unit
                           </span>
                         </td>
-                        <td className="py-3 px-2 whitespace-nowrap">
+                        <td className="py-2.5 px-1.5 xl:px-2 text-center whitespace-nowrap">
                           <StatusReturBadge
                             status={item.status_retur}
                             sisaHari={item.sisa_hari_retur}
                             batasRetur={item.batas_retur}
                           />
                         </td>
-                        <td className="py-3 pl-2 pr-4 text-right whitespace-nowrap">
+                        <td className="py-2.5 pl-1.5 pr-2.5 xl:pr-3 text-right whitespace-nowrap">
                           {item.status_retur === 'lewat_batas' ? (
                             <button
                               type="button"
@@ -771,7 +808,7 @@ export function DashboardOldPage({
                                   batch: item
                                 });
                               }}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                              className={`min-w-[84px] xl:min-w-[92px] inline-flex items-center justify-center px-2 py-1 rounded-lg text-[10px] xl:text-[10.5px] font-bold transition ${
                                 hitungSelisihHari(item.tanggal_kedaluwarsa, refDate) <= 0
                                   ? 'bg-rose-600 hover:bg-rose-700 text-white'
                                   : 'bg-amber-600 hover:bg-amber-700 text-white'
@@ -791,7 +828,7 @@ export function DashboardOldPage({
                                   batch: item
                                 })
                               }
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition"
+                              className="min-w-[84px] xl:min-w-[92px] inline-flex items-center justify-center px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] xl:text-[10.5px] font-bold transition"
                             >
                               Proses Retur
                             </button>
@@ -803,7 +840,7 @@ export function DashboardOldPage({
                                   ? onNavigateToPenyesuaian(item)
                                   : onNavigateToInventori(item.nomor_batch)
                               }
-                              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-slate-700 text-[11px] font-bold transition"
+                              className="min-w-[84px] xl:min-w-[92px] inline-flex items-center justify-center px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-slate-700 text-[10px] xl:text-[10.5px] font-bold transition"
                             >
                               Opname
                             </button>
@@ -1040,7 +1077,52 @@ export function DashboardOldPage({
             )}
           </section>
 
-          <section className="hidden md:block lg:order-4 surface-elevated p-4 space-y-2.5">
+          {analisisDs && (analisisDs.temuan_utama?.length > 0 || analisisDs.rekomendasi_aksi?.length > 0) && (
+            <section className="lg:order-4 surface-elevated p-4 space-y-3" data-testid="dashboard-analisis-ds">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Temuan &amp; Rekomendasi Analisis
+                </h3>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Data Science
+                </span>
+              </div>
+
+              {analisisDs.temuan_utama?.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    Temuan Utama
+                  </p>
+                  <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+                    {analisisDs.temuan_utama.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {analisisDs.rekomendasi_aksi?.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    Rekomendasi Aksi
+                  </p>
+                  <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+                    {analisisDs.rekomendasi_aksi.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 mt-0.5 shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className="hidden md:block lg:order-5 surface-elevated p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold text-slate-900">
                 Halaman Awal Aplikasi
@@ -1086,6 +1168,40 @@ export function DashboardOldPage({
         onClose={() => setActionModal({ isOpen: false, mode: 'retur', batch: null })}
         onSuccess={handleActionSuccess}
       />
+
+      {showExportModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3"
+          onClick={() => setShowExportModal(false)}
+        >
+          <div
+            data-testid="dashboard-export-modal"
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Ekspor Ringkasan &amp; Laporan
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Pilih format dokumen yang ingin diunduh atau dicetak.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                aria-label="Tutup dialog ekspor"
+                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <ExportButtonsBar embedded onExportCsv={handleExportTableCsv} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
