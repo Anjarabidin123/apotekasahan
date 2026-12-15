@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import PrediksiRisiko from './components/PrediksiRisiko';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { PwaProvider, usePwa } from './context/PwaContext';
 import { Layout } from './components/layout/Layout';
+import { PwaInstallGuideModal } from './components/common/PwaInstallGuideModal';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardOldPage } from './pages/DashboardOldPage';
 import { DashboardAnalitikPage } from './pages/DashboardAnalitikPage';
@@ -9,6 +11,7 @@ import { FakturInputPage } from './pages/FakturInputPage';
 import { InventoriBatchPage } from './pages/InventoriBatchPage';
 import { PengingatReturPage } from './pages/PengingatReturPage';
 import { PenyesuaianStokPage } from './pages/PenyesuaianStokPage';
+import { LaporanAuditPage } from './pages/LaporanAuditPage';
 import { PengaturanPage } from './pages/PengaturanPage';
 import { KalenderTenggatPage } from './pages/KalenderTenggatPage';
 import { api } from './services/api';
@@ -16,8 +19,10 @@ import { api } from './services/api';
 function MainApp() {
   const { user, loading, isAdmin } = useAuth();
   const [activePage, setActivePage] = useState(() => {
+    const queryPage = new URLSearchParams(window.location.search).get('page');
     const savedPage = localStorage.getItem('simaaf_default_page');
-    return savedPage === 'analitik' ? 'dashboard' : (savedPage || 'dashboard');
+    const startPage = queryPage || savedPage || 'dashboard';
+    return startPage === 'analitik' ? 'dashboard' : startPage;
   });
   const [pageHistory, setPageHistory] = useState([]);
   const [tanggalAcuan, setTanggalAcuan] = useState('2026-10-31');
@@ -59,6 +64,7 @@ function MainApp() {
       refreshBadgeAndSettings();
       // Jika karyawan, arahkan default ke menu inventori atau faktur (bukan dashboard)
       if (!isAdmin && ['dashboard', 'dashboard-old', 'analitik'].includes(activePage)) {
+        setPageHistory((prev) => prev.filter((p) => p !== 'dashboard'));
         setActivePage('inventori');
       }
     } else {
@@ -87,10 +93,14 @@ function MainApp() {
     );
   }
 
-  const validPages = ['dashboard', 'dashboard-old', 'faktur', 'inventori', 'pengingat','prediksi-risiko', 'penyesuaian', 'kalender', 'pengaturan'];
+  const validPages = isAdmin
+    ? ['dashboard', 'dashboard-old', 'faktur', 'inventori', 'pengingat', 'prediksi-risiko', 'penyesuaian', 'laporan', 'kalender', 'pengaturan']
+    : ['faktur', 'inventori', 'pengingat', 'prediksi-risiko', 'penyesuaian', 'laporan', 'kalender', 'pengaturan'];
+  const homePage = isAdmin ? 'dashboard' : 'inventori';
   const savedPage = localStorage.getItem('simaaf_default_page');
-  const fallbackPage = savedPage === 'analitik' ? 'dashboard' : (savedPage || 'dashboard');
-  const currentPage = validPages.includes(activePage) ? activePage : fallbackPage;
+  const savedDefault = savedPage === 'analitik' ? 'dashboard' : savedPage;
+  const defaultStartPage = savedDefault && validPages.includes(savedDefault) ? savedDefault : homePage;
+  const currentPage = validPages.includes(activePage) ? activePage : defaultStartPage;
 
   // Navigasi dengan context data
   const handleSelectBatchForAdjustment = (batch) => {
@@ -103,8 +113,11 @@ function MainApp() {
   };
 
   const handleNavigateMenu = (pageId, query = '') => {
+    if (!isAdmin && pageId === 'dashboard') {
+      pageId = 'inventori';
+    }
     setFocusedQuery(typeof query === 'string' ? query : '');
-    if (pageId === 'dashboard') {
+    if (pageId === homePage) {
       setPageHistory([]);
     } else if (pageId !== currentPage) {
       setPageHistory((prev) => [...prev.slice(-19), currentPage]);
@@ -114,17 +127,18 @@ function MainApp() {
 
   const handleNavigateBack = () => {
     setFocusedQuery('');
-    if (pageHistory.length === 0) {
-      setActivePage(isAdmin ? 'dashboard' : 'inventori');
+    const allowedHistory = pageHistory.filter((p) => validPages.includes(p));
+    if (allowedHistory.length === 0) {
+      setActivePage(homePage);
       return;
     }
-    const previousPage = pageHistory[pageHistory.length - 1];
-    setPageHistory((prev) => prev.slice(0, -1));
+    const previousPage = allowedHistory[allowedHistory.length - 1];
+    setPageHistory(allowedHistory.slice(0, -1));
     setActivePage(previousPage);
   };
 
   const getPageTitle = () => {
-    switch (activePage) {
+    switch (currentPage) {
       case 'dashboard': return 'Dashboard';
       case 'dashboard-old': return 'Dashboard Old';
       case 'faktur': return 'Input Faktur';
@@ -132,6 +146,7 @@ function MainApp() {
       case 'pengingat': return 'Pengingat Retur';
       case 'prediksi-risiko': return 'Cek Risiko AI';
       case 'penyesuaian': return 'Stok Opname';
+      case 'laporan': return 'Laporan & Audit';
       case 'kalender': return 'Kalender PBF';
       case 'pengaturan': return 'Pengaturan';
       default: return 'SIMAAF';
@@ -143,7 +158,7 @@ function MainApp() {
       activePage={currentPage}
       setActivePage={(pageId, query) => handleNavigateMenu(pageId, query)}
       activePageTitle={getPageTitle()}
-      showBackButton={currentPage !== 'dashboard'}
+      showBackButton={currentPage !== homePage || pageHistory.some((p) => validPages.includes(p))}
       onBack={handleNavigateBack}
       tanggalAcuan={tanggalAcuan}
       urgentCount={urgentReturCount}
@@ -162,6 +177,7 @@ function MainApp() {
           onNavigateToPengingat={(q) => handleNavigateMenu('pengingat', q)}
           onNavigateToInventori={(q) => handleNavigateMenu('inventori', q)}
           onNavigateToFaktur={() => handleNavigateMenu('faktur')}
+          onNavigateToLaporan={() => handleNavigateMenu('laporan')}
           onNavigateToKalender={() => handleNavigateMenu('kalender')}
           onNavigateToPenyesuaian={(batch) =>
             batch && batch.id ? handleSelectBatchForAdjustment(batch) : handleNavigateMenu('penyesuaian')
@@ -212,6 +228,12 @@ function MainApp() {
         />
       )}
 
+      {currentPage === 'laporan' && (
+        <LaporanAuditPage
+          onNavigateToOpname={() => handleNavigateMenu('penyesuaian')}
+        />
+      )}
+
       {currentPage === 'kalender' && (
         <KalenderTenggatPage />
       )}
@@ -227,10 +249,18 @@ function MainApp() {
   );
 }
 
+function PwaModalHost() {
+  const { showGuideModal, closeGuideModal, platform } = usePwa();
+  return <PwaInstallGuideModal isOpen={showGuideModal} onClose={closeGuideModal} platform={platform} />;
+}
+
 export default function App() {
   return (
-    <AuthProvider>
-      <MainApp />
-    </AuthProvider>
+    <PwaProvider>
+      <AuthProvider>
+        <MainApp />
+        <PwaModalHost />
+      </AuthProvider>
+    </PwaProvider>
   );
 }

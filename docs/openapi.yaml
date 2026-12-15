@@ -160,8 +160,8 @@ paths:
     get:
       tags:
         - "Dashboard & Telemetri"
-      summary: "Temuan Kualitatif Analisis Data Science"
-      description: "Menyajikan wawasan strategis analitik dan rekomendasi optimasi stok dari model prediktif."
+      summary: "Temuan & Rekomendasi Analisis Data Science"
+      description: "Menghitung dan menyajikan temuan pola kedaluwarsa serta rekomendasi aksi secara dinamis dari data batch aktif (khusus Admin)."
       responses:
         "200":
           description: "Wawasan data science berhasil dimuat"
@@ -171,6 +171,12 @@ paths:
                 $ref: "#/components/schemas/DashboardAnalisisDsResponse"
         "401":
           description: "Token tidak valid"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandarGalatResponse"
+        "403":
+          description: "Ditolak: Hanya pengguna dengan peran admin yang berhak mengakses"
           content:
             application/json:
               schema:
@@ -611,6 +617,167 @@ paths:
               schema:
                 type: string
                 example: "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Apotek Asahan Farma//SIMAAF Kalender 1.0//ID\n..."
+
+  /kalender/catatan:
+    get:
+      tags:
+        - "Kalender Tenggat"
+      summary: "Daftar Catatan Harian Kalender"
+      description: "Mengambil daftar pengingat/catatan harian operasional pada halaman Kalender lintas shift."
+      parameters:
+        - name: tanggal
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: bulan
+          in: query
+          required: false
+          schema:
+            type: string
+            example: "2026-11"
+        - name: tahun
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: kategori
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["merah", "pbf", "opname"]
+      responses:
+        "200":
+          description: "Daftar catatan kalender berhasil dimuat"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sukses:
+                    type: boolean
+                    example: true
+                  pesan:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CatatanKalenderItem"
+    post:
+      tags:
+        - "Kalender Tenggat"
+      summary: "Tambah Catatan Harian Kalender"
+      description: "Menyimpan catatan harian baru pada tanggal tertentu (akses semua pengguna login)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tanggal, teks]
+              properties:
+                tanggal:
+                  type: string
+                  format: date
+                  example: "2026-11-15"
+                teks:
+                  type: string
+                  example: "Konfirmasi jadwal pickup retur PBF Enseval"
+                kategori:
+                  type: string
+                  enum: ["merah", "pbf", "opname"]
+                  default: "merah"
+                selesai:
+                  type: boolean
+                  default: false
+      responses:
+        "201":
+          description: "Catatan kalender berhasil ditambahkan"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sukses:
+                    type: boolean
+                    example: true
+                  pesan:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/CatatanKalenderItem"
+
+  /kalender/catatan/{id}:
+    patch:
+      tags:
+        - "Kalender Tenggat"
+      summary: "Perbarui Catatan Harian Kalender"
+      description: "Memperbarui status selesai, teks, tanggal, atau kategori catatan kalender."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tanggal:
+                  type: string
+                  format: date
+                teks:
+                  type: string
+                kategori:
+                  type: string
+                  enum: ["merah", "pbf", "opname"]
+                selesai:
+                  type: boolean
+      responses:
+        "200":
+          description: "Catatan kalender berhasil diperbarui"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sukses:
+                    type: boolean
+                    example: true
+                  pesan:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/CatatanKalenderItem"
+        "404":
+          description: "Catatan kalender tidak ditemukan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandarGalatResponse"
+    delete:
+      tags:
+        - "Kalender Tenggat"
+      summary: "Hapus Catatan Harian Kalender"
+      description: "Menghapus catatan harian kalender berdasarkan ID."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Catatan kalender berhasil dihapus"
+        "404":
+          description: "Catatan kalender tidak ditemukan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandarGalatResponse"
 
   /pengaturan:
     get:
@@ -1053,29 +1220,78 @@ components:
           example: true
         pesan:
           type: string
-          example: "Analisis kualitatif data science berhasil dimuat"
+          example: "Hasil analisis data science berhasil dimuat"
         data:
           type: object
           required:
-            - temuan_ds
-            - rekomendasi_tindakan
+            - tanggal_acuan
+            - temuan_utama
+            - rekomendasi_aksi
+            - metrik
           properties:
-            temuan_ds:
+            tanggal_acuan:
+              type: string
+              format: date
+              example: "2026-10-31"
+            temuan_utama:
               type: array
               items:
                 type: string
-              example:
-                - "Distributor dengan aturan retur singkat (1 bulan) menyumbang 62% obat yang gagal diretur."
-                - "Obat antibiotik dan sirup anak memerlukan pemantauan ketat menjelang pergantian bulan."
-                - "Semua estimasi risiko dihitung otomatis menggunakan model klasifikasi tim Asah 2026 (AUC 0.91)."
-            rekomendasi_tindakan:
+            rekomendasi_aksi:
               type: array
               items:
                 type: string
-              example:
-                - "Negosiasi perpanjangan klausul retur PBF Bina Farma dari 1 bulan menjadi minimal 3 bulan."
-                - "Prioritaskan penggunaan fitur OCR Faktur AI untuk percepatan entri dalam 24 jam barang diterima."
-                - "Lakukan bundling resep untuk sediaan slow-moving dengan skor risiko di atas 0.80."
+            metrik:
+              type: object
+              properties:
+                total_batch_aktif:
+                  type: integer
+                jumlah_batch_berisiko:
+                  type: integer
+                total_nilai_persediaan:
+                  type: number
+                total_nilai_berisiko:
+                  type: number
+                persen_nilai_retur_singkat:
+                  type: number
+
+    CatatanKalenderItem:
+      type: object
+      required:
+        - id
+        - tanggal
+        - teks
+        - kategori
+        - selesai
+      properties:
+        id:
+          type: integer
+          example: 1
+        tanggal:
+          type: string
+          format: date
+          example: "2026-11-15"
+        teks:
+          type: string
+          example: "Konfirmasi jadwal pickup retur PBF Enseval"
+        kategori:
+          type: string
+          enum: ["merah", "pbf", "opname"]
+        selesai:
+          type: boolean
+          example: false
+        user_id:
+          type: integer
+          nullable: true
+        petugas:
+          type: string
+          example: "Admin Apotek"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
 
     BatchItem:
       type: object

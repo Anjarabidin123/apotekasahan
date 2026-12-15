@@ -212,6 +212,32 @@ function buatRouterBisnis({ bisnis, auth = {}, cronSecret } = {}) {
     return ok(res, 'Hari libur nasional berhasil dimuat', daftar, { meta: { tahun, data_tersedia: lengkap } });
   }));
 
+  // ---- Catatan harian kalender (lintas shift/perangkat) ----
+  r.get('/kalender/catatan', wajibLogin, h(async (req, res) => {
+    const q = validasi(skema.queryCatatanKalender, req.query || {});
+    const data = await bisnis.catatanKalender.daftar(q);
+    return ok(res, 'Daftar catatan kalender berhasil dimuat', data, { meta: { total: data.length } });
+  }));
+
+  r.post('/kalender/catatan', wajibLogin, h(async (req, res) => {
+    const body = validasi(skema.buatCatatanKalender, req.body || {});
+    const data = await bisnis.catatanKalender.buat(body, req.user);
+    return ok(res, 'Catatan kalender berhasil ditambahkan', data, {}, 201);
+  }));
+
+  r.patch('/kalender/catatan/:id', wajibLogin, h(async (req, res) => {
+    const { id } = validasi(skema.paramIdNumerik, req.params);
+    const body = validasi(skema.ubahCatatanKalender, req.body || {});
+    const data = await bisnis.catatanKalender.ubah(id, body, req.user);
+    return ok(res, 'Catatan kalender berhasil diperbarui', data);
+  }));
+
+  r.delete('/kalender/catatan/:id', wajibLogin, h(async (req, res) => {
+    const { id } = validasi(skema.paramIdNumerik, req.params);
+    const data = await bisnis.catatanKalender.hapus(id, req.user);
+    return ok(res, 'Catatan kalender berhasil dihapus', data);
+  }));
+
   // ---- Dashboard ----
   r.get('/dashboard/ringkasan', wajibAdmin, h(async (req, res) =>
     ok(res, 'Ringkasan dashboard berhasil dimuat', await bisnis.laporan.ringkasanDashboard())));
@@ -223,6 +249,9 @@ function buatRouterBisnis({ bisnis, auth = {}, cronSecret } = {}) {
     }
     return ok(res, 'Analitik bulanan berhasil dimuat', await bisnis.laporan.ringkasanAnalitikBulanan({ bulan }));
   }));
+
+  r.get('/dashboard/analisis-ds', wajibAdmin, h(async (_req, res) =>
+    ok(res, 'Hasil analisis data science berhasil dimuat', await bisnis.laporan.analisisDs())));
 
   // ---- Usulan tambahan: hitung ulang skor yang "belum tersedia" ----
   r.post('/risiko/hitung-ulang', wajibAdmin, h(async (req, res) => {

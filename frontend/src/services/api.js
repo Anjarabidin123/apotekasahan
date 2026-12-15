@@ -24,6 +24,21 @@ const STORAGE_KEYS = {
   PROFILE: 'simaaf_profile',
   KATEGORI: 'simaaf_kategori',
   SOP: 'simaaf_sop_steps',
+  KARYAWAN_SETTINGS_ACCESS: 'simaaf_karyawan_settings_access',
+  CALENDAR_NOTES: 'simaaf_calendar_notes',
+};
+
+export const DEFAULT_KARYAWAN_SETTINGS_ACCESS = {
+  identitas: false,
+  legalitas: false,
+  dokumen: false,
+  operasional: false,
+  rekanan: false,
+  kategori: false,
+  preferensi: true,
+  ai: true,
+  cadangan: false,
+  bantuan: true,
 };
 
 export const DEFAULT_SOP_STEPS = [
@@ -36,7 +51,7 @@ export const DEFAULT_SOP_STEPS = [
 
 export const DEFAULT_PROFILE = {
   nama_apotek: 'Apotek Asahan Farma',
-  pimpinan: 'Ibu Anni (Komisaris)',
+  pimpinan: 'Pemilik Apotek',
   apoteker_pj: 'apt. Nurul Hasanah, S.Farm',
   sipa: '19930412/SIPA_1208/2022/2041',
   sia: '503/SIA/042/DPMPTSP/2021',
@@ -76,6 +91,20 @@ function setStorage(key, value) {
   } catch (e) {
     console.error('Gagal menyimpan storage:', e);
   }
+}
+
+function sanitizeActorName(name) {
+  if (typeof name !== 'string' || !name.trim()) return name;
+  return /anni|komisaris/i.test(name) ? 'Pemilik Apotek' : name;
+}
+
+function sanitizeLogList(list) {
+  return Array.isArray(list)
+    ? list.map((item) => ({
+        ...item,
+        petugas: sanitizeActorName(item?.petugas),
+      }))
+    : [];
 }
 
 // Inisialisasi data awal jika storage kosong
@@ -149,16 +178,16 @@ export function normalizeBatchForDate(batch, refDate) {
 const mockApi = {
   // Autentikasi
   async login(email, password) {
-    await new Promise((r) => setTimeout(r, 400)); // simulasi delay jaringan
+    await new Promise((r) => setTimeout(r, 400));
     if (email === 'admin@apotek.local' && password === 'admin123') {
-      const user = { id: 1, nama: 'Ibu Anni (Komisaris)', email, role: 'admin' };
-      localStorage.setItem('simaaf_token', 'mock-jwt-admin-token');
+      const user = { id: 1, nama: 'Pemilik Apotek', email, role: 'admin' };
+      localStorage.setItem('simaaf_token', 'simulasi-token-admin');
       localStorage.setItem('simaaf_user', JSON.stringify(user));
       return { sukses: true, data: user };
     }
     if (email === 'karyawan@apotek.local' && password === 'karyawan123') {
       const user = { id: 2, nama: 'Karyawan Shift Apotek', email, role: 'karyawan' };
-      localStorage.setItem('simaaf_token', 'mock-jwt-karyawan-token');
+      localStorage.setItem('simaaf_token', 'simulasi-token-karyawan');
       localStorage.setItem('simaaf_user', JSON.stringify(user));
       return { sukses: true, data: user };
     }
@@ -168,7 +197,9 @@ const mockApi = {
   getCurrentUser() {
     try {
       const raw = localStorage.getItem('simaaf_user');
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed ? { ...parsed, nama: sanitizeActorName(parsed.nama) } : null;
     } catch {
       return null;
     }
@@ -196,7 +227,6 @@ const mockApi = {
       normalizeBatchForDate(b, settings.tanggal_acuan)
     );
 
-    // Filter search
     if (filters.search) {
       const q = filters.search.toLowerCase();
       list = list.filter(
@@ -206,12 +236,10 @@ const mockApi = {
       );
     }
 
-    // Filter distributor
     if (filters.distributor_id) {
       list = list.filter((b) => b.distributor_id === Number(filters.distributor_id));
     }
 
-    // Filter status risiko
     if (filters.status_risiko && filters.status_risiko !== 'semua') {
       list = list.filter((b) => {
         if (filters.status_risiko === 'tinggi' && b.status_retur === 'lewat_batas') return false;
@@ -219,7 +247,6 @@ const mockApi = {
       });
     }
 
-    // Filter status retur
     if (filters.status_retur && filters.status_retur !== 'semua') {
       list = list.filter((b) => b.status_retur === filters.status_retur);
     }
@@ -598,11 +625,11 @@ const mockApi = {
   },
 
   async getRiwayatRetur() {
-    return getStorage(STORAGE_KEYS.RETURNS, []);
+    return sanitizeLogList(getStorage(STORAGE_KEYS.RETURNS, []));
   },
 
   async getRiwayatDibuang() {
-    return getStorage(STORAGE_KEYS.DISPOSALS, []);
+    return sanitizeLogList(getStorage(STORAGE_KEYS.DISPOSALS, []));
   },
 
   // Penyesuaian stok (stock opname)
@@ -618,13 +645,11 @@ const mockApi = {
     const jumlahSebelum = targetBatch.jumlah_saat_ini;
     const selisih = jumlahSesudah - jumlahSebelum;
 
-    // Update stok batch
     targetBatch.jumlah_saat_ini = jumlahSesudah;
     targetBatch.nilai_total = jumlahSesudah * targetBatch.harga_beli_satuan;
     batches[batchIndex] = targetBatch;
     setStorage(STORAGE_KEYS.BATCHES, batches);
 
-    // Tambah riwayat log
     const newLog = {
       id: Date.now(),
       batch_id: targetBatch.id,
@@ -767,7 +792,7 @@ const mockApi = {
   },
 
   async getRiwayatPenyesuaian() {
-    return getStorage(STORAGE_KEYS.LOGS, INITIAL_STOCK_LOGS);
+    return sanitizeLogList(getStorage(STORAGE_KEYS.LOGS, INITIAL_STOCK_LOGS));
   },
 
   // Ringkasan dashboard
@@ -890,6 +915,96 @@ const mockApi = {
     };
   },
 
+  async getDashboardAnalisisDs() {
+    const settings = getStorage(STORAGE_KEYS.SETTINGS, INITIAL_SETTINGS);
+    const batches = getStorage(STORAGE_KEYS.BATCHES, INITIAL_BATCHES)
+      .filter(isBatchActive)
+      .map((b) => normalizeBatchForDate(b, settings.tanggal_acuan));
+    const bahaya = batches.filter((b) => b.status_risiko === 'tinggi' || b.status_retur === 'lewat_batas');
+    const lewatBelumEd = batches.filter(
+      (b) => b.status_retur === 'lewat_batas' && (b.sisa_hari_exp === null || b.sisa_hari_exp > 0)
+    );
+    const temuan_utama = [];
+    const rekomendasi_aksi = [];
+    if (bahaya.length === 0) {
+      temuan_utama.push(`Seluruh ${batches.length} batch aktif berada dalam kondisi aman pada tanggal acuan ${settings.tanggal_acuan}.`);
+      rekomendasi_aksi.push('Pertahankan disiplin FEFO dan opname rutin berkala.');
+    } else {
+      temuan_utama.push(`Terdapat ${bahaya.length} batch berisiko tinggi atau lewat batas retur dari ${batches.length} batch aktif.`);
+      if (lewatBelumEd.length > 0) {
+        rekomendasi_aksi.push(`Tandai Prioritas Jual (FEFO) pada ${lewatBelumEd.length} batch yang sudah lewat batas retur namun belum kedaluwarsa.`);
+      }
+      rekomendasi_aksi.push('Segera proses retur PBF untuk batch yang masih bisa diretur dan lakukan audit stok fisik berkala.');
+    }
+    return {
+      sukses: true,
+      data: {
+        tanggal_acuan: settings.tanggal_acuan,
+        temuan_utama,
+        rekomendasi_aksi,
+        metrik: {
+          total_batch_aktif: batches.length,
+          jumlah_batch_berisiko: bahaya.length,
+        },
+      },
+    };
+  },
+
+  async getCalendarNotes(params = {}) {
+    const saved = getStorage(STORAGE_KEYS.CALENDAR_NOTES, []);
+    let list = Array.isArray(saved) ? saved : [];
+    if (params.tanggal) list = list.filter((n) => n.date === params.tanggal);
+    if (params.kategori) list = list.filter((n) => n.category === params.kategori);
+    return list;
+  },
+
+  async createCalendarNote({ date, text, category = 'merah', done = false }) {
+    const saved = getStorage(STORAGE_KEYS.CALENDAR_NOTES, []);
+    const list = Array.isArray(saved) ? saved : [];
+    const note = {
+      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date,
+      text: String(text || '').trim(),
+      category,
+      done: Boolean(done),
+      petugas: 'Petugas Apotek',
+      createdAt: new Date().toISOString(),
+    };
+    const next = [note, ...list];
+    setStorage(STORAGE_KEYS.CALENDAR_NOTES, next);
+    return { sukses: true, data: note };
+  },
+
+  async updateCalendarNote(id, patch = {}) {
+    const saved = getStorage(STORAGE_KEYS.CALENDAR_NOTES, []);
+    const list = Array.isArray(saved) ? saved : [];
+    let updated = null;
+    const next = list.map((n) => {
+      if (String(n.id) !== String(id)) return n;
+      updated = {
+        ...n,
+        ...(patch.date !== undefined ? { date: patch.date } : {}),
+        ...(patch.text !== undefined ? { text: patch.text } : {}),
+        ...(patch.category !== undefined ? { category: patch.category } : {}),
+        ...(patch.done !== undefined ? { done: Boolean(patch.done) } : {}),
+        updatedAt: new Date().toISOString(),
+      };
+      return updated;
+    });
+    setStorage(STORAGE_KEYS.CALENDAR_NOTES, next);
+    return { sukses: true, data: updated };
+  },
+
+  async deleteCalendarNote(id) {
+    const saved = getStorage(STORAGE_KEYS.CALENDAR_NOTES, []);
+    const list = Array.isArray(saved) ? saved : [];
+    setStorage(
+      STORAGE_KEYS.CALENDAR_NOTES,
+      list.filter((n) => String(n.id) !== String(id))
+    );
+    return { sukses: true, data: { id, terhapus: true } };
+  },
+
   // Pengaturan operasional
   async getSettings() {
     return getStorage(STORAGE_KEYS.SETTINGS, INITIAL_SETTINGS);
@@ -947,7 +1062,8 @@ const mockApi = {
   async getProfile() {
     const stored = getStorage(STORAGE_KEYS.PROFILE, {});
     const { nib: _omit, ...cleaned } = stored || {};
-    return { ...DEFAULT_PROFILE, ...cleaned };
+    const merged = { ...DEFAULT_PROFILE, ...cleaned };
+    return { ...merged, pimpinan: sanitizeActorName(merged.pimpinan) };
   },
 
   async updateProfile(nextProfile) {
@@ -973,6 +1089,17 @@ const mockApi = {
   async saveSopSteps(steps) {
     setStorage(STORAGE_KEYS.SOP, steps);
     return { sukses: true, data: steps };
+  },
+
+  async getKaryawanSettingsAccess() {
+    const stored = getStorage(STORAGE_KEYS.KARYAWAN_SETTINGS_ACCESS, {});
+    return { ...DEFAULT_KARYAWAN_SETTINGS_ACCESS, ...(stored || {}) };
+  },
+
+  async saveKaryawanSettingsAccess(nextAccess) {
+    const merged = { ...DEFAULT_KARYAWAN_SETTINGS_ACCESS, ...(nextAccess || {}) };
+    setStorage(STORAGE_KEYS.KARYAWAN_SETTINGS_ACCESS, merged);
+    return { sukses: true, data: merged };
   },
 
   // Daftar notifikasi aktif untuk ikon lonceng pada Header
@@ -1059,6 +1186,10 @@ const mockApi = {
         distributors: getStorage(STORAGE_KEYS.DISTRIBUTORS, DISTRIBUTORS),
         kategori: getStorage(STORAGE_KEYS.KATEGORI, DEFAULT_KATEGORI),
         sop_steps: getStorage(STORAGE_KEYS.SOP, DEFAULT_SOP_STEPS),
+        karyawan_settings_access: {
+          ...DEFAULT_KARYAWAN_SETTINGS_ACCESS,
+          ...getStorage(STORAGE_KEYS.KARYAWAN_SETTINGS_ACCESS, {}),
+        },
         batches: getStorage(STORAGE_KEYS.BATCHES, INITIAL_BATCHES),
         logs: getStorage(STORAGE_KEYS.LOGS, INITIAL_STOCK_LOGS),
         return_logs: getStorage(STORAGE_KEYS.RETURNS, []),
@@ -1083,6 +1214,12 @@ const mockApi = {
     }
     if (Array.isArray(payload.kategori)) setStorage(STORAGE_KEYS.KATEGORI, payload.kategori);
     if (Array.isArray(payload.sop_steps)) setStorage(STORAGE_KEYS.SOP, payload.sop_steps);
+    if (payload.karyawan_settings_access && typeof payload.karyawan_settings_access === 'object') {
+      setStorage(STORAGE_KEYS.KARYAWAN_SETTINGS_ACCESS, {
+        ...DEFAULT_KARYAWAN_SETTINGS_ACCESS,
+        ...payload.karyawan_settings_access,
+      });
+    }
     if (Array.isArray(payload.logs)) setStorage(STORAGE_KEYS.LOGS, payload.logs);
     if (Array.isArray(payload.return_logs)) setStorage(STORAGE_KEYS.RETURNS, payload.return_logs);
     if (Array.isArray(payload.disposal_logs)) setStorage(STORAGE_KEYS.DISPOSALS, payload.disposal_logs);
@@ -1103,10 +1240,16 @@ const mockApi = {
     setStorage(STORAGE_KEYS.PROFILE, DEFAULT_PROFILE);
     setStorage(STORAGE_KEYS.KATEGORI, DEFAULT_KATEGORI);
     setStorage(STORAGE_KEYS.SOP, DEFAULT_SOP_STEPS);
+    setStorage(STORAGE_KEYS.KARYAWAN_SETTINGS_ACCESS, DEFAULT_KARYAWAN_SETTINGS_ACCESS);
     return { sukses: true };
   },
 };
 
-const liveApi = buatLiveApi({ DEFAULT_PROFILE, DEFAULT_KATEGORI, DEFAULT_SOP_STEPS });
+const liveApi = buatLiveApi({
+  DEFAULT_PROFILE,
+  DEFAULT_KATEGORI,
+  DEFAULT_SOP_STEPS,
+  DEFAULT_KARYAWAN_SETTINGS_ACCESS,
+});
 
 export const api = USE_MOCK ? mockApi : liveApi;

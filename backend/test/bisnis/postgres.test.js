@@ -86,3 +86,23 @@ test('transaksi: BEGIN/COMMIT di client yang sama, FOR UPDATE OF b pada ambilBat
   await assert.rejects(repo.transaksi(async () => { throw new Error('x'); }));
   assert.deepEqual(pool.log.map((l) => l.t), ['BEGIN', 'ROLLBACK', 'RELEASE']);
 });
+
+test('catatan_kalender: filter parameter, insert, update whitelist, dan delete', async () => {
+  const pool = poolPalsu();
+  const repo = buatRepoPostgres(pool);
+
+  await repo.daftarCatatanKalender({ bulan_awal: '2026-11', bulan_akhir: '2026-11', kategori: 'pbf' });
+  assert.match(pool.log[0].t, /FROM catatan_kalender c/);
+  assert.match(pool.log[0].t, /WHERE c\.tanggal >= \$1::date AND c\.tanggal < \(\$2::date \+ INTERVAL '1 month'\) AND c\.kategori = \$3/);
+  assert.deepEqual(pool.log[0].p, ['2026-11-01', '2026-11-01', 'pbf']);
+
+  pool.log.length = 0;
+  await repo.perbaruiCatatanKalender(5, { selesai: true, teks: 'Baru', 'id; DROP TABLE catatan_kalender': 1 });
+  assert.match(pool.log[0].t, /^UPDATE catatan_kalender\s+SET selesai = \$2, teks = \$3, updated_at = NOW\(\)\s+WHERE id = \$1/);
+  assert.deepEqual(pool.log[0].p, [5, true, 'Baru']);
+
+  pool.log.length = 0;
+  await repo.hapusCatatanKalender(5);
+  assert.match(pool.log[0].t, /^DELETE FROM catatan_kalender\s+WHERE id = \$1/);
+  assert.deepEqual(pool.log[0].p, [5]);
+});
