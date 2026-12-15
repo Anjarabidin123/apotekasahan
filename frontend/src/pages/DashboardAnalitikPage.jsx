@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Boxes, CalendarDays, LayoutDashboard, PackageX, RefreshCw, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Boxes, CalendarDays, PackageX, RefreshCw, TrendingUp } from 'lucide-react';
 import { api, USE_MOCK } from '../services/api';
 import { formatRupiah } from '../utils/formatters';
 
@@ -8,7 +8,7 @@ function bulanLokalSekarang() {
   return `${sekarang.getFullYear()}-${String(sekarang.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
+export function DashboardAnalitikPage() {
   const [bulan, setBulan] = useState(bulanLokalSekarang);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -81,6 +81,33 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
   const penjualan12Bulan = Array.isArray(data?.penjualan_12_bulan)
     ? data.penjualan_12_bulan
     : [];
+  const angkaPenjualan12Bulan = penjualan12Bulan.map((item) => Number(item.total_penjualan) || 0);
+  const penjualanMaks = Math.max(0, ...angkaPenjualan12Bulan);
+  const tickMentah = penjualanMaks / 4;
+  const besaranTick = 10 ** Math.floor(Math.log10(Math.max(tickMentah, 1)));
+  const rasioTick = tickMentah / besaranTick;
+  const langkahTick = Math.max(
+    1,
+    (rasioTick <= 1 ? 1 : rasioTick <= 2 ? 2 : rasioTick <= 5 ? 5 : 10) * besaranTick,
+  );
+  const skalaMaksPenjualan = langkahTick * 4;
+  const titikPenjualan = penjualan12Bulan.map((item, index) => {
+    const tanggal = new Date(`${item.bulan}-01T00:00:00`);
+    const nilai = angkaPenjualan12Bulan[index];
+    return {
+      bulan: new Intl.DateTimeFormat('id-ID', { month: 'short' }).format(tanggal),
+      label: new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(tanggal),
+      nilai,
+      x: 48 + (index * (460 / Math.max(penjualan12Bulan.length - 1, 1))),
+      y: 162 - ((nilai / skalaMaksPenjualan) * 136),
+    };
+  });
+  const jalurPenjualan = titikPenjualan
+    .map((titik, index) => `${index === 0 ? 'M' : 'L'} ${titik.x} ${titik.y}`)
+    .join(' ');
+  const areaPenjualan = titikPenjualan.length > 0
+    ? `M ${titikPenjualan[0].x} 162 ${titikPenjualan.map((titik) => `L ${titik.x} ${titik.y}`).join(' ')} L ${titikPenjualan[titikPenjualan.length - 1].x} 162 Z`
+    : '';
   const distribusiStatusRisiko = Array.isArray(data?.distribusi_status_risiko)
     ? data.distribusi_status_risiko
     : [];
@@ -169,16 +196,6 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-semibold text-slate-500">Periode laporan: <span className="font-extrabold text-slate-700">{periode}</span></p>
         <div className="flex items-center gap-2">
-          {onNavigateToOldDashboard && (
-            <button
-              type="button"
-              onClick={onNavigateToOldDashboard}
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-emerald-300 hover:text-emerald-700"
-            >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              Dashboard Old
-            </button>
-          )}
           <button
             type="button"
             onClick={() => muatAnalitik(true)}
@@ -212,6 +229,7 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
           ))}
       </section>
 
+      <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
       <section aria-label="Persentase status risiko batch" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -287,6 +305,67 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
         )}
       </section>
 
+      <section aria-label="Diagram garis penjualan 12 bulan terakhir" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900">Penjualan 12 Bulan Terakhir</h2>
+            <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+              Jumlah unit terjual per bulan, hingga {periode}.
+            </p>
+          </div>
+          <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700">
+            12 bulan
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="mt-4 h-56 animate-pulse rounded-lg bg-slate-100" />
+        ) : error ? (
+          <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            Riwayat penjualan tidak dapat dimuat.
+          </p>
+        ) : titikPenjualan.length === 0 ? (
+          <p className="mt-4 rounded-lg bg-slate-50 px-3 py-3 text-xs font-medium text-slate-500">
+            Belum ada histori penjualan.
+          </p>
+        ) : (
+          <div className="mt-3 w-full">
+            <svg
+              viewBox="0 0 520 210"
+              role="img"
+              aria-label={`Diagram garis jumlah unit terjual selama 12 bulan hingga ${periode}`}
+              className="h-auto w-full overflow-visible"
+            >
+              {[0, 1, 2, 3, 4].map((tick) => {
+                const y = 26 + (tick * 34);
+                const nilai = langkahTick * (4 - tick);
+                return (
+                  <g key={tick}>
+                    <line x1="42" y1={y} x2="510" y2={y} stroke="#e2e8f0" strokeDasharray="3 4" />
+                    <text x="36" y={y + 3} textAnchor="end" fill="#64748b" fontSize="9">
+                      {new Intl.NumberFormat('id-ID').format(nilai)}
+                    </text>
+                  </g>
+                );
+              })}
+              <path d={areaPenjualan} fill="#10b981" fillOpacity="0.1" />
+              <path d={jalurPenjualan} fill="none" stroke="#059669" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" />
+              {titikPenjualan.map((titik) => (
+                <g key={titik.label}>
+                  <circle cx={titik.x} cy={titik.y} r="4" fill="#fff" stroke="#059669" strokeWidth="2.5">
+                    <title>{`${titik.label}: ${new Intl.NumberFormat('id-ID').format(titik.nilai)} unit`}</title>
+                  </circle>
+                  <text x={titik.x} y="190" textAnchor="middle" fill="#64748b" fontSize="9">
+                    {titik.bulan}
+                  </text>
+                </g>
+              ))}
+            </svg>
+          </div>
+        )}
+      </section>
+      </div>
+
       <section aria-label="Matriks penjualan per kategori" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -346,54 +425,6 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
         )}
       </section>
 
-      <section aria-label="Penjualan 12 bulan terakhir" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-extrabold text-slate-900">Penjualan 12 Bulan Terakhir</h2>
-            <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-              Jumlah unit terjual per bulan (SUM transaksi_keluar.jumlah), hingga {periode}.
-            </p>
-          </div>
-          <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700">
-            12 bulan
-          </span>
-        </div>
-
-        {loading ? (
-          <div className="mt-4 h-10 animate-pulse rounded-lg bg-slate-100" />
-        ) : error ? (
-          <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-            Riwayat penjualan tidak dapat dimuat.
-          </p>
-        ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-left text-slate-500">
-                  <th scope="col" className="px-3 py-2 font-bold">Bulan</th>
-                  <th scope="col" className="px-3 py-2 text-right font-bold">Jumlah Terjual</th>
-                </tr>
-              </thead>
-              <tbody>
-                {penjualan12Bulan.map((item) => {
-                  const namaBulan = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' })
-                    .format(new Date(`${item.bulan}-01T00:00:00`));
-                  return (
-                    <tr key={item.bulan} className="border-b border-slate-100 last:border-0">
-                      <th scope="row" className="px-3 py-2.5 text-left font-semibold text-slate-700">
-                        {namaBulan}
-                      </th>
-                      <td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-900">
-                        {new Intl.NumberFormat('id-ID').format(Number(item.total_penjualan || 0))} unit
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
     </div>
   );
 }

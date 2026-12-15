@@ -2,7 +2,6 @@ import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { BrandLogo } from '../common/BrandLogo';
 import {
-  LayoutDashboard,
   BarChart3,
   FileSpreadsheet,
   Boxes,
@@ -31,12 +30,6 @@ export function Sidebar({
           id: 'dashboard',
           label: 'Dashboard Analitik',
           icon: BarChart3,
-          adminOnly: true,
-        },
-        {
-          id: 'dashboard-old',
-          label: 'Dashboard Old',
-          icon: LayoutDashboard,
           adminOnly: true,
         },
         {

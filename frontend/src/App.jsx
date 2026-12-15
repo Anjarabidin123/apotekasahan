@@ -166,9 +166,7 @@ function MainApp() {
       logoUrl={logoUrl}
     >
       {currentPage === 'dashboard' && isAdmin && (
-        <DashboardAnalitikPage
-          onNavigateToOldDashboard={() => handleNavigateMenu('dashboard-old')}
-        />
+        <DashboardAnalitikPage />
       )}
 
       {currentPage === 'dashboard-old' && isAdmin && (
