@@ -28,13 +28,12 @@ Dokumen perancangan sistem tersedia dalam format Markdown (.md) dan PDF:
 | No | Dokumen | Berkas Markdown | Berkas PDF | Deskripsi & Fokus Pembahasan |
 |---|---|---|---|---|
 | 1 | **Spesifikasi Kebutuhan (SRS)** | [`01-SRS-SIMAAF.md`](01-SRS-SIMAAF.md) | [`01-SRS-SIMAAF.pdf`](01-SRS-SIMAAF.pdf) | Latar belakang UMKM, ruang lingkup MVP, kebutuhan fungsional & non-fungsional, matriks prioritas. |
-| 2 | **Desain Database & ERD** | [`02-Desain-Database.md`](02-Desain-Database.md) | [`02-Desain-Database.pdf`](02-Desain-Database.pdf) | Skema PostgreSQL Supabase yang dipakai aplikasi, diagram ERD relasional, kamus data, indeks query, dan DDL migration. |
+| 2 | **Desain Database & ERD** | [`02-Desain-Database.md`](02-Desain-Database.md) | [`02-Desain-Database.pdf`](02-Desain-Database.pdf) | Skema tabel PostgreSQL Neon, diagram ERD relasional, kamus data, indeks query, dan DDL migration. |
 | 3 | **Kontrak API (API Contract)** | [`03-API-Contract.md`](03-API-Contract.md) | [`03-API-Contract.pdf`](03-API-Contract.pdf) | Spesifikasi REST API `/api/v1/...`, format JSON standar, upload faktur, opname, serta modul integrasi lanjutan. |
 | 4 | **Spesifikasi UI/UX & Frontend** | [`04-Spesifikasi-UI.md`](04-Spesifikasi-UI.md) | [`04-Spesifikasi-UI.pdf`](04-Spesifikasi-UI.pdf) | Design system (Tailwind CSS), layout navigasi, flow interaksi user, dan struktur halaman. |
 | 5 | **Rencana Pengujian (Test Plan)** | [`05-Rencana-Pengujian.md`](05-Rencana-Pengujian.md) | [`05-Rencana-Pengujian.pdf`](05-Rencana-Pengujian.pdf) | Skenario uji fungsional & negatif, penanganan error, formulir User Acceptance Testing (UAT). |
 | 6 | **Panduan Pengguna (User Manual)** | [`06-Panduan-Pengguna.md`](06-Panduan-Pengguna.md) | [`06-Panduan-Pengguna.pdf`](06-Panduan-Pengguna.pdf) | Panduan operasional untuk pengelola dan karyawan apotek: input faktur, pemantauan retur, dan opname stok fisik. |
-| 7 | **Skenario Demo** | [`07-Skenario-Demo.md`](07-Skenario-Demo.md) | - | Urutan demo ke PIC UMKM dan asesor, akun, data contoh, checklist sebelum demo, dan rencana cadangan. |
-| 8 | **Ringkasan Integrasi Backend** | [`BACKEND_SPECIFICATION.md`](BACKEND_SPECIFICATION.md) | - | Ringkasan kebutuhan penggabungan frontend-backend dan daftar fallback state sementara di sisi klien. |
+| 7 | **Ringkasan Integrasi Backend** | [`BACKEND_SPECIFICATION.md`](BACKEND_SPECIFICATION.md) | - | Ringkasan kebutuhan penggabungan frontend-backend dan daftar fallback state sementara di sisi klien. |
 
 ---
 
@@ -51,7 +50,7 @@ Dokumen perancangan sistem tersedia dalam format Markdown (.md) dan PDF:
       │                     │
       │ Internal Call       │ SQL Query (Connection Pool)
       ▼                     ▼
-[ AI Service: FastAPI ]  [ Database: PostgreSQL ] (Hosting: Supabase)
+[ AI Service: FastAPI ]  [ Database: PostgreSQL 15 ] (Hosting: Neon Serverless)
    ├─ Gemini Vision (Ekstraksi Faktur)
    └─ Scikit-Learn (Model Klasifikasi Risiko Retur Mandiri)
 ```

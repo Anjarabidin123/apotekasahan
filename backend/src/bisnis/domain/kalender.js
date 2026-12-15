@@ -108,16 +108,10 @@ function buatIcs(items, { namaKalender = 'SIMAAF', stempel } = {}) {
     `X-WR-CALNAME:${escIcs(namaKalender)}`,
   ];
   for (const it of items) {
-    const adalahCatatan = it.type === 'catatan';
-    const uid = adalahCatatan
-      ? `catatan-${it.catatan_id}-${it.date}@simaaf`
-      : `${it.type}-${it.batch_id}-${it.date}@simaaf`;
-    const deskripsi = adalahCatatan
-      ? `Kategori: ${String(it.kategori || 'merah').toUpperCase()} | Status: ${it.selesai ? 'Selesai' : 'Aktif'}`
-      : `Batch ${it.nomor_batch} | Distributor: ${it.nama_distributor || '-'} | Stok: ${it.stok}`;
+    const deskripsi = `Batch ${it.nomor_batch} | Distributor: ${it.nama_distributor || '-'} | Stok: ${it.stok}`;
     baris.push(
       'BEGIN:VEVENT',
-      `UID:${uid}`,
+      `UID:${it.type}-${it.batch_id}-${it.date}@simaaf`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${it.date.replace(/-/g, '')}`,
       `DTEND;VALUE=DATE:${hariBerikut(it.date)}`,

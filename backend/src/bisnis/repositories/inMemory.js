@@ -24,7 +24,6 @@ function buatRepoMemori(awal = {}) {
     riwayat_inferensi: [],
     retur_batch: [],
     pembuangan_batch: [],
-    catatan_kalender: [],
     ...salin(awal),
   };
   const seq = {
@@ -32,7 +31,6 @@ function buatRepoMemori(awal = {}) {
     riwayat_inferensi: db.riwayat_inferensi.length,
     retur_batch: db.retur_batch.length,
     pembuangan_batch: db.pembuangan_batch.length,
-    catatan_kalender: db.catatan_kalender.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0),
   };
   const sekarang = () => new Date().toISOString();
 
@@ -362,69 +360,6 @@ function buatRepoMemori(awal = {}) {
     },
     async catatInferensi(rec) {
       db.riwayat_inferensi.push({ id: ++seq.riwayat_inferensi, ...salin(rec), created_at: sekarang() });
-    },
-    async daftarCatatanKalender({ tanggal, bulan_awal, bulan_akhir, kategori } = {}) {
-      let list = db.catatan_kalender.slice();
-      if (tanggal) list = list.filter((c) => c.tanggal === tanggal);
-      if (bulan_awal) list = list.filter((c) => String(c.tanggal || '').slice(0, 7) >= bulan_awal);
-      if (bulan_akhir) list = list.filter((c) => String(c.tanggal || '').slice(0, 7) <= bulan_akhir);
-      if (kategori) list = list.filter((c) => c.kategori === kategori);
-      return list
-        .sort((a, b) => a.tanggal.localeCompare(b.tanggal) || (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id))
-        .map((c) => ({
-          ...salin(c),
-          petugas: (db.pengguna.find((u) => u.id === c.user_id) || {}).nama || 'Petugas Apotek',
-        }));
-    },
-    async ambilCatatanKalender(id) {
-      const c = db.catatan_kalender.find((x) => x.id === Number(id));
-      if (!c) return null;
-      return {
-        ...salin(c),
-        petugas: (db.pengguna.find((u) => u.id === c.user_id) || {}).nama || 'Petugas Apotek',
-      };
-    },
-    async buatCatatanKalender(rec) {
-      const waktu = sekarang();
-      const baris = {
-        id: ++seq.catatan_kalender,
-        tanggal: rec.tanggal,
-        teks: rec.teks,
-        kategori: rec.kategori || 'merah',
-        selesai: Boolean(rec.selesai),
-        user_id: rec.user_id ?? null,
-        created_at: waktu,
-        updated_at: waktu,
-      };
-      db.catatan_kalender.push(baris);
-      return {
-        ...salin(baris),
-        petugas: (db.pengguna.find((u) => u.id === baris.user_id) || {}).nama || 'Petugas Apotek',
-      };
-    },
-    async perbaruiCatatanKalender(id, patch) {
-      const c = db.catatan_kalender.find((x) => x.id === Number(id));
-      if (!c) return null;
-      for (const k of ['tanggal', 'teks', 'kategori', 'selesai']) {
-        if (patch[k] !== undefined) c[k] = patch[k];
-      }
-      c.updated_at = sekarang();
-      return {
-        ...salin(c),
-        petugas: (db.pengguna.find((u) => u.id === c.user_id) || {}).nama || 'Petugas Apotek',
-      };
-    },
-    async hapusCatatanKalender(id) {
-      const idx = db.catatan_kalender.findIndex((x) => x.id === Number(id));
-      if (idx === -1) return null;
-      const [dihapus] = db.catatan_kalender.splice(idx, 1);
-      return salin({
-        id: dihapus.id,
-        tanggal: dihapus.tanggal,
-        teks: dihapus.teks,
-        kategori: dihapus.kategori,
-        selesai: dihapus.selesai,
-      });
     },
     async buatDaftarIdBerikutnya(entitas, jumlah = 1) {
       const spek = spesifikasiId(entitas);

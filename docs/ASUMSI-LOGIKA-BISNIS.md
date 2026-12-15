@@ -73,7 +73,7 @@ Status: ⏳ = menunggu jawaban, ✅ = sudah jelas dari dokumen tim (tinggal diko
 | A-27 ⏳ | `GET /kalender/milestones?bulan=11&tahun=2026` mengikuti skema `MilestonesResponse` di openapi (`type` retur/exp, `color`). Warna: retur `rose` (dari contoh openapi), ED `amber` (**tebakan**). Jalur ekspor: `/kalender/export.ics` (openapi) dan `/kalender/ekspor-ics` (docs/03 §10.2) keduanya dilayani; bulan boleh `11`+`tahun` atau `2026-11`. | Nugroho: warna ED dan jalur mana yang dipakai frontend. |
 | A-28 ⏳ | **Hari libur nasional 2026 diketik dari ingatan**, belum dicocokkan dengan SKB 3 Menteri. Tahun lain kosong (`meta.data_tersedia=false`). `GET /kalender/hari-libur?tahun=`. | Cek ulang daftar sebelum demo; siapa yang memegang data libur tahun depan. |
 | — ⏳ | Tenggat kalender memakai `domain/tenggat.js` (milik tim, A-25 di sana): batch non-aktif tidak ditampilkan, tanggal acuan dipakai seragam. | — |
-| — ✅ | Catatan harian kalender (`merah`/`pbf`/`opname`) kini memakai tabel `catatan_kalender` (`backend/db/migrations-supabase/004_catatan_kalender.sql`) dan endpoint `GET/POST/PATCH/DELETE /api/v1/kalender/catatan` (seluruh pengguna login untuk kolaborasi lintas shift). | Sudah disinkronkan di backend & frontend. |
+| — ⏳ | Catatan harian kalender (merah/pbf/opname) butuh tabel `catatan_kalender` (draft migration 013), belum ada endpoint. | Mau disinkronkan lintas pengguna atau tetap lokal di browser? |
 
 
 ## F. Retur, dibuang, prioritas jual, opname massal (7 Des)

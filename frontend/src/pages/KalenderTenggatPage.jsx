@@ -25,8 +25,12 @@ import {
   parseIsoDateLocal,
   formatFullDateId,
   formatShortDateId,
+  readJsonStorage,
+  writeJsonStorage,
 } from '../utils/formatters';
 import { getHolidayInfo } from '../utils/holidaysId';
+
+const STORAGE_NOTES_KEY = 'simaaf_calendar_notes';
 
 const KATEGORI_CATATAN = [
   { id: 'merah', label: 'Tandai Merah / Penting', chipClass: 'bg-rose-600 text-white' },
@@ -93,7 +97,10 @@ export function KalenderTenggatPage() {
   const [selectedDate, setSelectedDate] = useState(realTodayIso);
   const [filterType, setFilterType] = useState('all'); // 'all' | 'retur' | 'ed' | 'libur' | 'catatan'
 
-  const [customNotes, setCustomNotes] = useState([]);
+  const [customNotes, setCustomNotes] = useState(() => {
+    const saved = readJsonStorage(STORAGE_NOTES_KEY, []);
+    return Array.isArray(saved) ? saved : [];
+  });
   const [noteText, setNoteText] = useState('');
   const [noteCategory, setNoteCategory] = useState('merah');
   const [feedbackMsg, setFeedbackMsg] = useState(null);
@@ -103,18 +110,14 @@ export function KalenderTenggatPage() {
     const fetchCalendarData = async () => {
       try {
         setLoading(true);
-        const [resBatches, resSettings, resNotes] = await Promise.all([
+        const [resBatches, resSettings] = await Promise.all([
           api.getBatches(),
           api.getSettings().catch(() => null),
-          api.getCalendarNotes().catch(() => []),
         ]);
         if (!active) return;
 
         if (resBatches?.sukses) {
           setBatches(resBatches.data || []);
-        }
-        if (Array.isArray(resNotes)) {
-          setCustomNotes(resNotes);
         }
         const acuan = resSettings?.tanggal_acuan || resBatches?.tanggal_acuan || realTodayIso;
         setTanggalAcuan(acuan);
@@ -129,6 +132,10 @@ export function KalenderTenggatPage() {
       active = false;
     };
   }, [realTodayIso]);
+
+  useEffect(() => {
+    writeJsonStorage(STORAGE_NOTES_KEY, customNotes);
+  }, [customNotes]);
 
   const showNotice = (text) => {
     setFeedbackMsg(text);
@@ -305,62 +312,33 @@ export function KalenderTenggatPage() {
     jumpToIsoDate(realTodayIso);
   };
 
-  const handleAddNote = async (e) => {
+  const handleAddNote = (e) => {
     e.preventDefault();
     const cleaned = noteText.trim();
     if (!cleaned || !selectedDate) return;
 
-    try {
-      const res = await api.createCalendarNote({
-        date: selectedDate,
-        text: cleaned,
-        category: noteCategory,
-      });
-      if (res?.data) {
-        setCustomNotes((prev) => [res.data, ...prev]);
-        setNoteText('');
-        showNotice(`Pengingat disimpan untuk ${formatShortDateId(selectedDate)}.`);
-      }
-    } catch (err) {
-      console.error('Gagal menyimpan catatan kalender:', err);
-      showNotice(err?.message || 'Gagal menyimpan catatan kalender.');
-    }
+    const newNote = {
+      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date: selectedDate,
+      text: cleaned,
+      category: noteCategory,
+      done: false,
+      createdAt: new Date().toISOString(),
+    };
+    setCustomNotes((prev) => [newNote, ...prev]);
+    setNoteText('');
+    showNotice(`Pengingat disimpan untuk ${formatShortDateId(selectedDate)}.`);
   };
 
-  const handleToggleNote = async (noteId) => {
-    const target = customNotes.find((n) => n.id === noteId);
-    if (!target) return;
-    const nextDone = !target.done;
+  const handleToggleNote = (noteId) => {
     setCustomNotes((prev) =>
-      prev.map((n) => (n.id === noteId ? { ...n, done: nextDone } : n))
+      prev.map((n) => (n.id === noteId ? { ...n, done: !n.done } : n))
     );
-    try {
-      const res = await api.updateCalendarNote(noteId, { done: nextDone });
-      if (res?.data) {
-        setCustomNotes((prev) =>
-          prev.map((n) => (n.id === noteId ? res.data : n))
-        );
-      }
-    } catch (err) {
-      console.error('Gagal memperbarui status catatan:', err);
-      setCustomNotes((prev) =>
-        prev.map((n) => (n.id === noteId ? { ...n, done: target.done } : n))
-      );
-      showNotice(err?.message || 'Gagal memperbarui catatan kalender.');
-    }
   };
 
-  const handleDeleteNote = async (noteId) => {
-    const prevNotes = customNotes;
+  const handleDeleteNote = (noteId) => {
     setCustomNotes((prev) => prev.filter((n) => n.id !== noteId));
-    try {
-      await api.deleteCalendarNote(noteId);
-      showNotice('Catatan dihapus dari kalender.');
-    } catch (err) {
-      console.error('Gagal menghapus catatan kalender:', err);
-      setCustomNotes(prevNotes);
-      showNotice(err?.message || 'Gagal menghapus catatan kalender.');
-    }
+    showNotice('Catatan dihapus dari kalender.');
   };
 
   const handleExportIcs = () => {

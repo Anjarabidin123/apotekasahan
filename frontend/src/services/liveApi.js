@@ -16,35 +16,6 @@ function formatTanggalLog(val) {
   return s.slice(0, 16);
 }
 
-const KARYAWAN_ACCESS_STORAGE_KEY = 'simaaf_karyawan_settings_access';
-
-function sanitizeActorName(name) {
-  if (typeof name !== 'string' || !name.trim()) return name;
-  return /anni|komisaris/i.test(name) ? 'Pemilik Apotek' : name;
-}
-
-function sanitizeUser(user) {
-  if (!user || typeof user !== 'object') return user;
-  return {
-    ...user,
-    nama: sanitizeActorName(user.nama),
-  };
-}
-
-function mapCalendarNoteFromApi(c) {
-  if (!c) return null;
-  return {
-    id: c.id,
-    date: String(c.tanggal || c.date || '').slice(0, 10),
-    text: c.teks ?? c.text ?? '',
-    category: c.kategori || c.category || 'merah',
-    done: Boolean(c.selesai ?? c.done),
-    petugas: c.petugas || 'Petugas Apotek',
-    createdAt: c.created_at || c.createdAt || new Date().toISOString(),
-    updatedAt: c.updated_at || c.updatedAt || null,
-  };
-}
-
 function mapBatchFromApi(b) {
   if (!b) return null;
   const qty = Number(b.jumlah_saat_ini ?? 0);
@@ -113,12 +84,7 @@ function mapPengingatItem(i) {
   };
 }
 
-export function buatLiveApi({
-  DEFAULT_PROFILE,
-  DEFAULT_KATEGORI,
-  DEFAULT_SOP_STEPS,
-  DEFAULT_KARYAWAN_SETTINGS_ACCESS = {},
-}) {
+export function buatLiveApi({ DEFAULT_PROFILE, DEFAULT_KATEGORI, DEFAULT_SOP_STEPS }) {
   return {
     // ---- Autentikasi ----
     async login(email, password) {
@@ -128,14 +94,13 @@ export function buatLiveApi({
         skipAuth: true,
       });
       const { token, user } = res.data;
-      const cleanUser = sanitizeUser(user);
-      setAuthSession(token, cleanUser);
-      return { sukses: true, data: cleanUser };
+      setAuthSession(token, user);
+      return { sukses: true, data: user };
     },
 
     getCurrentUser() {
       if (!getAuthToken()) return null;
-      return sanitizeUser(getStoredUser());
+      return getStoredUser();
     },
 
     async verifySession() {
@@ -143,9 +108,8 @@ export function buatLiveApi({
       try {
         const res = await apiRequest('/auth/me');
         if (res?.data) {
-          const cleanUser = sanitizeUser(res.data);
-          setAuthSession(getAuthToken(), cleanUser);
-          return cleanUser;
+          setAuthSession(getAuthToken(), res.data);
+          return res.data;
         }
         return null;
       } catch {
@@ -350,7 +314,6 @@ export function buatLiveApi({
       const res = await apiRequest('/retur');
       return (res.data || []).map((r) => ({
         ...r,
-        petugas: sanitizeActorName(r.petugas),
         nilai_retur: Number(r.nilai_retur ?? 0),
         jumlah_diretur: Number(r.jumlah_diretur ?? 0),
         tanggal: formatTanggalLog(r.tanggal),
@@ -361,7 +324,6 @@ export function buatLiveApi({
       const res = await apiRequest('/pembuangan');
       return (res.data || []).map((r) => ({
         ...r,
-        petugas: sanitizeActorName(r.petugas),
         nilai_dibuang: Number(r.nilai_dibuang ?? 0),
         jumlah_dibuang: Number(r.jumlah_dibuang ?? 0),
         tanggal: formatTanggalLog(r.tanggal),
@@ -407,7 +369,6 @@ export function buatLiveApi({
       const res = await apiRequest('/penyesuaian-stok', { query: { limit: 200 } });
       return (res.data || []).map((log) => ({
         ...log,
-        petugas: sanitizeActorName(log.petugas),
         nomor_batch: log.nomor_batch ?? '',
         tanggal: formatTanggalLog(log.tanggal),
       }));
@@ -440,59 +401,6 @@ export function buatLiveApi({
     async getDashboardAnalytics(bulan) {
       const res = await apiRequest('/dashboard/analitik', { query: { bulan } });
       return res.data;
-    },
-
-    async getDashboardAnalisisDs() {
-      const res = await apiRequest('/dashboard/analisis-ds');
-      const d = res.data || {};
-      return {
-        sukses: true,
-        data: {
-          tanggal_acuan: d.tanggal_acuan || INITIAL_SETTINGS.tanggal_acuan,
-          temuan_utama: Array.isArray(d.temuan_utama) ? d.temuan_utama : [],
-          rekomendasi_aksi: Array.isArray(d.rekomendasi_aksi) ? d.rekomendasi_aksi : [],
-          metrik: d.metrik || null,
-        },
-      };
-    },
-
-    // ---- Catatan harian kalender ----
-    async getCalendarNotes(params = {}) {
-      const res = await apiRequest('/kalender/catatan', { query: params });
-      return (res.data || []).map(mapCalendarNoteFromApi);
-    },
-
-    async createCalendarNote({ date, text, category = 'merah', done = false }) {
-      const res = await apiRequest('/kalender/catatan', {
-        method: 'POST',
-        body: {
-          tanggal: date,
-          teks: text,
-          kategori: category,
-          selesai: Boolean(done),
-        },
-      });
-      return { sukses: true, data: mapCalendarNoteFromApi(res.data) };
-    },
-
-    async updateCalendarNote(id, patch = {}) {
-      const body = {};
-      if (patch.date !== undefined) body.tanggal = patch.date;
-      if (patch.text !== undefined) body.teks = patch.text;
-      if (patch.category !== undefined) body.kategori = patch.category;
-      if (patch.done !== undefined) body.selesai = Boolean(patch.done);
-      const res = await apiRequest(`/kalender/catatan/${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        body,
-      });
-      return { sukses: true, data: mapCalendarNoteFromApi(res.data) };
-    },
-
-    async deleteCalendarNote(id) {
-      const res = await apiRequest(`/kalender/catatan/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      });
-      return { sukses: true, data: res.data };
     },
 
     // ---- Pengaturan operasional & profil/kategori/SOP ----
@@ -536,31 +444,14 @@ export function buatLiveApi({
 
     async getProfile() {
       const res = await apiRequest('/pengaturan/profil');
-      const data = res.data || {};
-      return {
-        ...DEFAULT_PROFILE,
-        ...data,
-        pimpinan: sanitizeActorName(data.pimpinan || DEFAULT_PROFILE.pimpinan),
-      };
+      return { ...DEFAULT_PROFILE, ...(res.data || {}) };
     },
 
     async updateProfile(nextProfile) {
       const { nib: _omit, ...cleaned } = nextProfile || {};
-      const merged = {
-        ...DEFAULT_PROFILE,
-        ...cleaned,
-        pimpinan: sanitizeActorName(cleaned.pimpinan || DEFAULT_PROFILE.pimpinan),
-      };
+      const merged = { ...DEFAULT_PROFILE, ...cleaned };
       const res = await apiRequest('/pengaturan/profil', { method: 'PUT', body: merged });
-      const data = res.data || {};
-      return {
-        sukses: true,
-        data: {
-          ...DEFAULT_PROFILE,
-          ...data,
-          pimpinan: sanitizeActorName(data.pimpinan || DEFAULT_PROFILE.pimpinan),
-        },
-      };
+      return { sukses: true, data: { ...DEFAULT_PROFILE, ...(res.data || {}) } };
     },
 
     async getKategoriList() {
@@ -583,26 +474,6 @@ export function buatLiveApi({
       return { sukses: true, data: res.data };
     },
 
-    async getKaryawanSettingsAccess() {
-      try {
-        const raw = localStorage.getItem(KARYAWAN_ACCESS_STORAGE_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        return { ...DEFAULT_KARYAWAN_SETTINGS_ACCESS, ...(parsed || {}) };
-      } catch {
-        return { ...DEFAULT_KARYAWAN_SETTINGS_ACCESS };
-      }
-    },
-
-    async saveKaryawanSettingsAccess(nextAccess) {
-      const merged = { ...DEFAULT_KARYAWAN_SETTINGS_ACCESS, ...(nextAccess || {}) };
-      try {
-        localStorage.setItem(KARYAWAN_ACCESS_STORAGE_KEY, JSON.stringify(merged));
-      } catch (e) {
-        console.error('Gagal menyimpan akses karyawan:', e);
-      }
-      return { sukses: true, data: merged };
-    },
-
     // ---- Hitung ulang skor risiko AI ----
     async hitungUlangRisiko(opsi = {}) {
       const res = await apiRequest('/risiko/hitung-ulang', { method: 'POST', body: opsi });
@@ -611,29 +482,18 @@ export function buatLiveApi({
 
     // ---- Cadangan data (ekspor snapshot live) ----
     async exportFullBackup() {
-      const [
-        profile,
-        settings,
-        distributors,
-        kategori,
-        sop_steps,
-        karyawan_settings_access,
-        batchesRes,
-        logs,
-        return_logs,
-        disposal_logs,
-      ] = await Promise.all([
-        this.getProfile(),
-        this.getSettings(),
-        this.getDistributors(),
-        this.getKategoriList(),
-        this.getSopSteps(),
-        this.getKaryawanSettingsAccess(),
-        this.getBatches({ hanya_aktif: false }),
-        this.getRiwayatPenyesuaian(),
-        this.getRiwayatRetur(),
-        this.getRiwayatDibuang(),
-      ]);
+      const [profile, settings, distributors, kategori, sop_steps, batchesRes, logs, return_logs, disposal_logs] =
+        await Promise.all([
+          this.getProfile(),
+          this.getSettings(),
+          this.getDistributors(),
+          this.getKategoriList(),
+          this.getSopSteps(),
+          this.getBatches({ hanya_aktif: false }),
+          this.getRiwayatPenyesuaian(),
+          this.getRiwayatRetur(),
+          this.getRiwayatDibuang(),
+        ]);
       return {
         aplikasi: 'SIMAAF Apotek Asahan Farma (Supabase Live)',
         versi_skema: 2,
@@ -644,7 +504,6 @@ export function buatLiveApi({
           distributors,
           kategori,
           sop_steps,
-          karyawan_settings_access,
           batches: batchesRes.data || [],
           logs,
           return_logs,

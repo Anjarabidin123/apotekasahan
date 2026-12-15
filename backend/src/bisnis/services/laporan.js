@@ -2,7 +2,6 @@
 
 const { galat } = require('../lib/galat');
 const inventori = require('../domain/inventori');
-const analisisDsDomain = require('../domain/analisisDs');
 const pengingat = require('../domain/pengingat');
 const tenggat = require('../domain/tenggat');
 const kalender = require('../domain/kalender');
@@ -81,12 +80,6 @@ function buatLayananLaporan(ctx) {
     };
   }
 
-  async function analisisDs() {
-    const { pengaturan, batches } = await muatBatch();
-    const hasilPengingat = pengingat.susunPengingat(batches, pengaturan, konfigurasi);
-    return analisisDsDomain.susunAnalisisDs(batches, hasilPengingat, pengaturan, konfigurasi);
-  }
-
   async function daftarTenggat(opsi = {}) {
     const { pengaturan, batches } = await muatBatch();
     return tenggat.daftarTenggatPerTanggal(batches, opsi, pengaturan, konfigurasi);
@@ -100,34 +93,14 @@ function buatLayananLaporan(ctx) {
 
   async function kalenderIcs(parameter = {}) {
     const { items, rentang } = await milestoneBulanan(parameter);
-    let semua = items;
-    if (typeof repo.daftarCatatanKalender === 'function') {
-      const catatan = await repo.daftarCatatanKalender({
-        bulan_awal: rentang.bulan_awal,
-        bulan_akhir: rentang.bulan_akhir,
-      });
-      if (catatan.length) {
-        semua = [
-          ...items,
-          ...catatan.map((c) => ({
-            type: 'catatan',
-            catatan_id: c.id,
-            date: String(c.tanggal).slice(0, 10),
-            title: `Catatan Apotek: ${c.teks}`,
-            kategori: c.kategori || 'merah',
-            selesai: Boolean(c.selesai),
-          })),
-        ].sort((a, b) => a.date.localeCompare(b.date));
-      }
-    }
-    return { rentang, teks: kalender.buatIcs(semua, { namaKalender: konfigurasi.kalender.namaKalender }) };
+    return { rentang, teks: kalender.buatIcs(items, { namaKalender: konfigurasi.kalender.namaKalender }) };
   }
 
   function hariLibur(tahun) {
     return kalender.daftarHariLibur(tahun, konfigurasi);
   }
 
-  return { daftarPengingat, notifikasi, tabelInventori, detailBatch, ringkasanDashboard, ringkasanAnalitikBulanan, analisisDs, daftarTenggat, milestoneBulanan, kalenderIcs, hariLibur };
+  return { daftarPengingat, notifikasi, tabelInventori, detailBatch, ringkasanDashboard, ringkasanAnalitikBulanan, daftarTenggat, milestoneBulanan, kalenderIcs, hariLibur };
 }
 
 module.exports = { buatLayananLaporan };
