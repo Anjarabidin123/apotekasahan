@@ -46,9 +46,9 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
       iconClass: 'bg-emerald-50 text-emerald-700',
     },
     {
-      label: 'Nilai Stok Berisiko',
-      description: `${Number(data?.jumlah_batch_berisiko || 0)} batch berisiko • ED ${periode}`,
-      value: rupiahAtauKosong(data?.nilai_stok_berisiko),
+      label: 'Jumlah Batch Berisiko',
+      description: `Batch berisiko pada periode terpilih • ${periode}`,
+      value: new Intl.NumberFormat('id-ID').format(Number(data?.jumlah_batch_berisiko || 0)),
       icon: AlertTriangle,
       iconClass: 'bg-amber-50 text-amber-700',
     },
@@ -71,7 +71,6 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
   ];
   const adaNilaiBelumTersedia = data && !USE_MOCK && [
     data.nilai_persediaan_aktif,
-    data.nilai_stok_berisiko,
     data.nilai_stok_kedaluwarsa,
     data.omzet_penjualan,
   ].some((nilai) => nilai === null || nilai === undefined);
