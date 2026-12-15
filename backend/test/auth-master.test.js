@@ -96,7 +96,7 @@ test('POST /auth/login, GET /auth/me, dan kontrol RBAC admin vs karyawan', async
 
   // Karyawan ditolak pada endpoint khusus admin
   await request(app).get('/api/v1/pengaturan').set('Authorization', `Bearer ${tokenKaryawan}`).expect(403);
-  await request(app).get('/api/v1/dashboard/ringkasan').set('Authorization', `Bearer ${tokenKaryawan}`).expect(403);
+  await request(app).get('/api/v1/dashboard/analitik?bulan=2026-10').set('Authorization', `Bearer ${tokenKaryawan}`).expect(403);
   await request(app).post('/api/v1/distributor').set('Authorization', `Bearer ${tokenKaryawan}`).send({ nama: 'PBF Baru' }).expect(403);
 
   // Karyawan diizinkan mengakses master obat, distributor, profil, penyesuaian global
@@ -169,7 +169,7 @@ test('Edge case data nyata Supabase: batch dengan exp=null & no_batch=null ditan
   assert.equal(all.body.data[0].tanggal_kedaluwarsa, null);
 
   await request(app).get('/api/v1/pengingat').set('Authorization', authHeader).expect(200);
-  await request(app).get('/api/v1/dashboard/ringkasan').set('Authorization', authHeader).expect(200);
+  await request(app).get('/api/v1/dashboard/analitik?bulan=2026-10').set('Authorization', authHeader).expect(200);
   await request(app).get('/api/v1/kalender/milestones?bulan=11&tahun=2026').set('Authorization', authHeader).expect(200);
 
   // keRequestFastApi harus menolak batch exp=null dengan GalatPrediksi terukur

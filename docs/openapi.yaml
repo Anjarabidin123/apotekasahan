@@ -121,54 +121,34 @@ paths:
               schema:
                 $ref: "#/components/schemas/StandarGalatResponse"
 
-  /dashboard/ringkasan:
+  /dashboard/analitik:
     get:
       tags:
         - "Dashboard & Telemetri"
-      summary: "Ringkasan Metrik Eksekutif & Telemetri AI"
-      description: "Menghitung total nilai persediaan, aset berisiko hangus, rasio kepatuhan FEFO, evaluasi model Random Forest Capstone Asah (AUC 0.91), dan peringkat ancaman 14 PBF. Wajib peran admin."
+      summary: "Analitik Persediaan & Penjualan Bulanan"
+      description: "Mengembalikan empat KPI bulanan (nilai persediaan aktif, jumlah & nilai batch berisiko, nilai stok kedaluwarsa, omzet penjualan), omzet per kategori, tren penjualan 12 bulan terakhir, dan distribusi status risiko seluruh batch. Wajib peran admin."
       parameters:
-        - name: tanggal_acuan
+        - name: bulan
           in: query
-          required: false
-          description: "Tanggal acuan tolok ukur simulasi (format YYYY-MM-DD)"
+          required: true
+          description: "Periode bulan laporan (format YYYY-MM)"
           schema:
             type: string
-            format: date
-            default: "2026-10-31"
+            pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+            example: "2026-10"
       responses:
         "200":
-          description: "Metrik dashboard berhasil dihitung"
+          description: "Analitik bulanan berhasil dimuat"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DashboardRingkasanResponse"
-        "401":
-          description: "Token tidak valid"
+                $ref: "#/components/schemas/DashboardAnalitikResponse"
+        "400":
+          description: "Format parameter bulan tidak valid (wajib YYYY-MM)"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/StandarGalatResponse"
-        "403":
-          description: "Ditolak: Hanya pengguna dengan peran admin yang berhak mengakses"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/StandarGalatResponse"
-
-  /dashboard/analisis-ds:
-    get:
-      tags:
-        - "Dashboard & Telemetri"
-      summary: "Temuan & Rekomendasi Analisis Data Science"
-      description: "Menghitung dan menyajikan temuan pola kedaluwarsa serta rekomendasi aksi secara dinamis dari data batch aktif (khusus Admin)."
-      responses:
-        "200":
-          description: "Wawasan data science berhasil dimuat"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DashboardAnalisisDsResponse"
         "401":
           description: "Token tidak valid"
           content:
@@ -1128,28 +1108,7 @@ components:
           type: string
           example: "Optimal - Terverifikasi Capstone Asah 2026"
 
-    DistributorTerancamItem:
-      type: object
-      required:
-        - nama
-        - nilai
-        - batch_count
-      properties:
-        nama:
-          type: string
-          example: "PBF Enseval Putera Megatrading"
-        nilai:
-          type: number
-          format: double
-          example: 1092000.0
-        batch_count:
-          type: integer
-          example: 1
-        aturan_retur_bulan:
-          type: integer
-          example: 3
-
-    DashboardRingkasanResponse:
+    DashboardAnalitikResponse:
       type: object
       required:
         - sukses
@@ -1161,99 +1120,73 @@ components:
           example: true
         pesan:
           type: string
-          example: "Ringkasan metrik dashboard berhasil dikalkulasi"
+          example: "Analitik bulanan berhasil dimuat"
         data:
           type: object
           required:
-            - tanggal_acuan
-            - total_nilai_persediaan
-            - total_batch_aktif
+            - bulan
+            - nilai_persediaan_aktif
             - jumlah_batch_berisiko
-            - total_nilai_berisiko
-            - persentase_berisiko
-            - kepatuhan_fefo_persen
-            - model_ai_telemetri
-            - distributor_terancam
+            - nilai_stok_berisiko
+            - nilai_stok_kedaluwarsa
+            - omzet_penjualan
+            - penjualan_per_kategori
+            - penjualan_12_bulan
+            - distribusi_status_risiko
           properties:
-            tanggal_acuan:
+            bulan:
               type: string
-              format: date
-              example: "2026-10-31"
-            total_nilai_persediaan:
+              example: "2026-10"
+            nilai_persediaan_aktif:
               type: number
-              format: double
-              example: 5614500.0
-            total_batch_aktif:
-              type: integer
-              example: 8
+              nullable: true
+              example: 185420000
             jumlah_batch_berisiko:
               type: integer
-              example: 4
-            total_nilai_berisiko:
+              example: 5
+            nilai_stok_berisiko:
               type: number
-              format: double
-              example: 2315000.0
-            persentase_berisiko:
+              nullable: true
+              example: 2850000
+            nilai_stok_kedaluwarsa:
               type: number
-              format: float
-              example: 41.2
-            kepatuhan_fefo_persen:
+              nullable: true
+              example: 825000
+            omzet_penjualan:
               type: number
-              format: float
-              example: 87.5
-            model_ai_telemetri:
-              $ref: "#/components/schemas/ModelAiTelemetri"
-            distributor_terancam:
+              nullable: true
+              example: 14250000
+            penjualan_per_kategori:
               type: array
               items:
-                $ref: "#/components/schemas/DistributorTerancamItem"
-
-    DashboardAnalisisDsResponse:
-      type: object
-      required:
-        - sukses
-        - pesan
-        - data
-      properties:
-        sukses:
-          type: boolean
-          example: true
-        pesan:
-          type: string
-          example: "Hasil analisis data science berhasil dimuat"
-        data:
-          type: object
-          required:
-            - tanggal_acuan
-            - temuan_utama
-            - rekomendasi_aksi
-            - metrik
-          properties:
-            tanggal_acuan:
-              type: string
-              format: date
-              example: "2026-10-31"
-            temuan_utama:
+                type: object
+                properties:
+                  kategori:
+                    type: string
+                    nullable: true
+                  total_penjualan:
+                    type: number
+                    nullable: true
+            penjualan_12_bulan:
               type: array
               items:
-                type: string
-            rekomendasi_aksi:
+                type: object
+                properties:
+                  bulan:
+                    type: string
+                  total_penjualan:
+                    type: number
+            distribusi_status_risiko:
               type: array
               items:
-                type: string
-            metrik:
-              type: object
-              properties:
-                total_batch_aktif:
-                  type: integer
-                jumlah_batch_berisiko:
-                  type: integer
-                total_nilai_persediaan:
-                  type: number
-                total_nilai_berisiko:
-                  type: number
-                persen_nilai_retur_singkat:
-                  type: number
+                type: object
+                properties:
+                  status_risiko:
+                    type: string
+                  jumlah_batch:
+                    type: integer
+                  persentase:
+                    type: number
 
     CatatanKalenderItem:
       type: object

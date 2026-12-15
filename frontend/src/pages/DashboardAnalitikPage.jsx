@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Boxes, CalendarDays, PackageX, RefreshCw, TrendingUp } from 'lucide-react';
 import { api, USE_MOCK } from '../services/api';
 import { formatRupiah } from '../utils/formatters';
@@ -8,12 +8,24 @@ function bulanLokalSekarang() {
   return `${sekarang.getFullYear()}-${String(sekarang.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export function DashboardAnalitikPage() {
-  const [bulan, setBulan] = useState(bulanLokalSekarang);
+function bulanDariTanggalAcuan(tanggalAcuan) {
+  const kandidat = typeof tanggalAcuan === 'string' ? tanggalAcuan.slice(0, 7) : '';
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(kandidat) ? kandidat : bulanLokalSekarang();
+}
+
+export function DashboardAnalitikPage({ tanggalAcuan }) {
+  const bulanDiubahManual = useRef(false);
+  const [bulan, setBulan] = useState(() => bulanDariTanggalAcuan(tanggalAcuan));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (bulanDiubahManual.current) return;
+    const bulanAcuan = bulanDariTanggalAcuan(tanggalAcuan);
+    setBulan((saatIni) => (saatIni === bulanAcuan ? saatIni : bulanAcuan));
+  }, [tanggalAcuan]);
 
   const muatAnalitik = async (manual = false) => {
     if (manual) setRefreshing(true);
@@ -167,7 +179,10 @@ export function DashboardAnalitikPage() {
             <input
               type="month"
               value={bulan}
-              onChange={(event) => setBulan(event.target.value)}
+              onChange={(event) => {
+                bulanDiubahManual.current = true;
+                setBulan(event.target.value);
+              }}
               className="min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               aria-label="Pilih bulan analitik"
             />

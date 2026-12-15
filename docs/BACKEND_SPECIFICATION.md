@@ -20,7 +20,7 @@ Basis kode referensi: `frontend/src/services/api.js`, `frontend/src/utils/fileTo
 Frontend mengonsumsi objek pengguna `{ id, nama, email, role }` dengan dua peran: `Pemilik` (`role: "admin"`, nama default `Pemilik Apotek`) dan `Karyawan` (`role: "karyawan"`). Antarmuka menyediakan pengalihan akun cepat pada tahap simulasi, sedangkan untuk lingkungan produksi sesi diharapkan berasal dari token login aktif (`/auth/login`, `/auth/me`).
 
 ### 2.2 Dashboard & Notifikasi Header
-Selain ringkasan aset persediaan (`/dashboard/ringkasan`), header aplikasi memuat daftar notifikasi aktif pada ikon lonceng (`getHeaderNotifications`) yang menggabungkan:
+Selain analitik persediaan & penjualan bulanan (`/dashboard/analitik?bulan=YYYY-MM`), header aplikasi memuat daftar notifikasi aktif pada ikon lonceng (`getHeaderNotifications`) yang menggabungkan:
 - Batch lewat batas retur (`lewat_batas`)
 - Batch mendekati batas retur sesuai `batas_retur_warning_hari`
 - Batch mendekati kedaluwarsa sesuai `batas_kedaluwarsa_warning_hari`

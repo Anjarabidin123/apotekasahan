@@ -413,47 +413,10 @@ export function buatLiveApi({
       }));
     },
 
-    // ---- Ringkasan dashboard ----
-    async getDashboardSummary() {
-      const res = await apiRequest('/dashboard/ringkasan');
-      const d = res.data || {};
-      return {
-        sukses: true,
-        data: {
-          tanggal_acuan: d.tanggal_acuan || INITIAL_SETTINGS.tanggal_acuan,
-          total_nilai_persediaan: Number(d.total_nilai_persediaan ?? 0),
-          total_batch_aktif: Number(d.total_batch_aktif ?? 0),
-          jumlah_batch_berisiko: Number(d.jumlah_batch_berisiko_tinggi ?? 0),
-          total_nilai_berisiko: Number(d.total_nilai_berisiko_hangus ?? 0),
-          persentase_berisiko: Number(d.persentase_nilai_berisiko ?? 0).toFixed(1),
-          distributor_terancam: (d.distributor_berisiko_terbanyak || []).slice(0, 4).map((x) => ({
-            id: x.distributor_id,
-            nama: x.nama_distributor,
-            nilai: Number(x.nilai_berisiko ?? 0),
-            batch_count: Number(x.jumlah_batch_berisiko ?? 0),
-          })),
-          tindakan_segera: d.tindakan_segera || [],
-        },
-      };
-    },
-
+    // ---- Dashboard analitik bulanan ----
     async getDashboardAnalytics(bulan) {
       const res = await apiRequest('/dashboard/analitik', { query: { bulan } });
       return res.data;
-    },
-
-    async getDashboardAnalisisDs() {
-      const res = await apiRequest('/dashboard/analisis-ds');
-      const d = res.data || {};
-      return {
-        sukses: true,
-        data: {
-          tanggal_acuan: d.tanggal_acuan || INITIAL_SETTINGS.tanggal_acuan,
-          temuan_utama: Array.isArray(d.temuan_utama) ? d.temuan_utama : [],
-          rekomendasi_aksi: Array.isArray(d.rekomendasi_aksi) ? d.rekomendasi_aksi : [],
-          metrik: d.metrik || null,
-        },
-      };
     },
 
     // ---- Catatan harian kalender ----
