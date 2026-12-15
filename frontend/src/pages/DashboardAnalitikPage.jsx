@@ -46,9 +46,9 @@ export function DashboardAnalitikPage({ onNavigateToOldDashboard }) {
       iconClass: 'bg-emerald-50 text-emerald-700',
     },
     {
-      label: 'Nilai Stok Berisiko',
-      description: `${Number(data?.jumlah_batch_berisiko || 0)} batch berisiko • ED ${periode}`,
-      value: rupiahAtauKosong(data?.nilai_stok_berisiko),
+      label: 'Jumlah Batch Berisiko',
+      description: `Pada periode ${periode}`,
+      value: Number(data?.jumlah_batch_berisiko || 0),
       icon: AlertTriangle,
       iconClass: 'bg-amber-50 text-amber-700',
     },
