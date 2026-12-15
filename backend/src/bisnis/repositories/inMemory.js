@@ -19,6 +19,7 @@ function buatRepoMemori(awal = {}) {
     aturan_retur: [],
     obat: [],
     batch: [],
+    transaksi_keluar: [],
     penyesuaian_stok: [],
     riwayat_inferensi: [],
     retur_batch: [],
@@ -182,6 +183,108 @@ function buatRepoMemori(awal = {}) {
       }
       if (hanya_aktif) list = list.filter((b) => b.jumlah_saat_ini > 0 && !['sudah_diretur', 'dibuang'].includes(b.status_retur));
       return list.map(gabungBatch);
+    },
+    async ringkasanAnalitikBulanan({ bulan }) {
+      const awalBulan = `${bulan}-01`;
+      const [tahun, nomorBulan] = bulan.split('-').map(Number);
+      const akhirBulan = `${tahun + (nomorBulan === 12 ? 1 : 0)}-${String(nomorBulan === 12 ? 1 : nomorBulan + 1).padStart(2, '0')}-01`;
+      const aktif = db.batch.filter((b) =>
+        b.status_aktif === true ||
+        (b.status_aktif === undefined && Number(b.jumlah_saat_ini) > 0 && !['sudah_diretur', 'dibuang'].includes(b.status_retur))
+      );
+      const nilaiStok = (list) => {
+        const values = list.map((b) => {
+          const obat = db.obat.find((o) => String(o.id) === String(b.obat_id));
+          const harga = obat?.harga_beli_ref;
+          if (Number(b.jumlah_saat_ini || 0) > 0 && (harga === null || harga === undefined || !Number.isFinite(Number(harga)))) {
+            return null;
+          }
+          return Number(b.jumlah_saat_ini || 0) * Number(harga || 0);
+        });
+        return values.includes(null) ? null : values.reduce((total, value) => total + value, 0);
+      };
+      const bulanTerpilih = (tanggal) => {
+        const tanggalIso = String(tanggal || '').slice(0, 10);
+        return tanggalIso >= awalBulan && tanggalIso < akhirBulan;
+      };
+      const berisiko = aktif.filter((b) =>
+        Number(b.jumlah_saat_ini) > 0 &&
+        bulanTerpilih(b.tanggal_kedaluwarsa || b.exp) &&
+        (b.status_risiko === 'tinggi' || b.status_retur === 'lewat_batas')
+      );
+      const kedaluwarsa = aktif.filter((b) =>
+        Number(b.jumlah_saat_ini) > 0 &&
+        bulanTerpilih(b.tanggal_kedaluwarsa || b.exp) &&
+        b.batas_retur &&
+        b.batas_retur < (b.tanggal_kedaluwarsa || b.exp)
+      );
+      const transaksiBulanan = (db.transaksi_keluar || []).filter((t) => bulanTerpilih(t.tanggal));
+      const penjualanKategori = new Map();
+      for (const transaksi of transaksiBulanan) {
+        const batch = db.batch.find((b) => String(b.id) === String(transaksi.batch_id));
+        const obat = batch && db.obat.find((o) => String(o.id) === String(batch.obat_id));
+        const kategori = obat?.kategori || 'Tanpa Kategori';
+        const penjualan = penjualanKategori.get(kategori) || { total_penjualan: 0 };
+        const harga = obat?.harga_beli_ref;
+        if (harga === null || harga === undefined || !Number.isFinite(Number(harga))) {
+          penjualan.total_penjualan = null;
+        } else if (penjualan.total_penjualan !== null) {
+          penjualan.total_penjualan += Number(transaksi.jumlah) * Number(harga);
+        }
+        penjualanKategori.set(kategori, penjualan);
+      }
+      const penjualan_per_kategori = [...penjualanKategori.entries()]
+        .map(([kategori, nilai]) => ({ kategori, ...nilai }))
+        .sort((a, b) => {
+          if (a.total_penjualan === null) return b.total_penjualan === null ? a.kategori.localeCompare(b.kategori) : 1;
+          if (b.total_penjualan === null) return -1;
+          return b.total_penjualan - a.total_penjualan || a.kategori.localeCompare(b.kategori);
+        });
+      const omzetPenjualan = penjualan_per_kategori.some((item) => item.total_penjualan === null)
+        ? null
+        : penjualan_per_kategori.reduce((total, item) => total + item.total_penjualan, 0);
+      const hitunganStatusRisiko = new Map();
+      for (const batch of db.batch) {
+        const status = String(batch.status_risiko || '').trim() || 'belum_tersedia';
+        hitunganStatusRisiko.set(status, (hitunganStatusRisiko.get(status) || 0) + 1);
+      }
+      const totalBatch = db.batch.length;
+      const distribusi_status_risiko = [...hitunganStatusRisiko.entries()]
+        .map(([status_risiko, jumlah_batch]) => ({
+          status_risiko,
+          jumlah_batch,
+          persentase: totalBatch ? Number(((jumlah_batch / totalBatch) * 100).toFixed(2)) : 0,
+        }))
+        .sort((a, b) => b.jumlah_batch - a.jumlah_batch || a.status_risiko.localeCompare(b.status_risiko));
+      const penjualan_12_bulan = [];
+      for (let offset = 11; offset >= 0; offset -= 1) {
+        const tanggalBulan = new Date(Date.UTC(tahun, nomorBulan - 1 - offset, 1));
+        const tahunBulan = tanggalBulan.getUTCFullYear();
+        const angkaBulan = String(tanggalBulan.getUTCMonth() + 1).padStart(2, '0');
+        const awalBulanRiwayat = `${tahunBulan}-${angkaBulan}-01`;
+        const tanggalBulanBerikutnya = new Date(Date.UTC(tahunBulan, Number(angkaBulan), 1));
+        const akhirBulanRiwayat = `${tanggalBulanBerikutnya.getUTCFullYear()}-${String(tanggalBulanBerikutnya.getUTCMonth() + 1).padStart(2, '0')}-01`;
+        const total_penjualan = (db.transaksi_keluar || [])
+          .filter((transaksi) => {
+            const tanggal = String(transaksi.tanggal || '').slice(0, 10);
+            return tanggal >= awalBulanRiwayat && tanggal < akhirBulanRiwayat;
+          })
+          .reduce((total, transaksi) => total + Number(transaksi.jumlah || 0), 0);
+        penjualan_12_bulan.push({
+          bulan: `${tahunBulan}-${angkaBulan}`,
+          total_penjualan,
+        });
+      }
+      return {
+        nilai_persediaan_aktif: nilaiStok(aktif),
+        jumlah_batch_berisiko: berisiko.length,
+        nilai_stok_berisiko: nilaiStok(berisiko),
+        nilai_stok_kedaluwarsa: nilaiStok(kedaluwarsa),
+        omzet_penjualan: omzetPenjualan,
+        penjualan_per_kategori,
+        penjualan_12_bulan,
+        distribusi_status_risiko,
+      };
     },
     async buatBanyakBatch(barisList, userId = null) {
       const hasil = [];

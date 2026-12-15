@@ -86,7 +86,7 @@ const SELECT_BATCH_DAFTAR = `${CTE_PENJUALAN_OBAT}
   SELECT ${KOLOM_SELECT_BATCH_INTI},
          COALESCE(pj.rata_rata_penjualan_harian, 0) AS rata_rata_penjualan_harian
     FROM batch_stok b
-    JOIN obat o ON o.obat_id = b.obat_id
+    LEFT JOIN obat o ON o.obat_id = b.obat_id
     JOIN distributor d ON d.dist_id = COALESCE(b.dist_id, o.dist_id)
     LEFT JOIN penjualan_obat pj ON pj.obat_id = b.obat_id`;
 
@@ -104,7 +104,7 @@ const SELECT_BATCH_TUNGGAL = `
             WHERE b2.obat_id = b.obat_id
          ), 0) AS rata_rata_penjualan_harian
     FROM batch_stok b
-    JOIN obat o ON o.obat_id = b.obat_id
+    LEFT JOIN obat o ON o.obat_id = b.obat_id
     JOIN distributor d ON d.dist_id = COALESCE(b.dist_id, o.dist_id)`;
 
 const p = (n) => '$' + n;
@@ -303,6 +303,117 @@ function buatRepo(exec, pool) {
         where.push(`b.sisa_akhir > 0 AND b.status_retur NOT IN ('sudah_diretur','dibuang')`);
       }
       return q(`${SELECT_BATCH_DAFTAR} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY b.batch_id`, params);
+    },
+    async ringkasanAnalitikBulanan({ bulan }) {
+      const parameterBulan = [`${bulan}-01`];
+      const [rows, penjualanPerKategori, penjualan12Bulan, distribusiStatusRisiko] = await Promise.all([
+        q(`SELECT
+           (SELECT CASE
+                     WHEN BOOL_OR(o.harga_beli_ref IS NULL) FILTER (WHERE b.sisa_akhir > 0) THEN NULL
+                     ELSE COALESCE(SUM(b.sisa_akhir * o.harga_beli_ref), 0)
+                   END
+              FROM batch_stok b
+              LEFT JOIN obat o ON o.obat_id = b.obat_id
+             WHERE b.status_aktif IS TRUE) AS nilai_persediaan_aktif,
+           (SELECT COUNT(*)::integer
+              FROM batch_stok b
+             WHERE b.status_aktif IS TRUE
+               AND b.sisa_akhir > 0
+               AND b.exp >= $1::date
+               AND b.exp < ($1::date + INTERVAL '1 month')
+               AND (b.status_risiko = 'tinggi' OR b.status_retur = 'lewat_batas')) AS jumlah_batch_berisiko,
+           (SELECT CASE
+                     WHEN BOOL_OR(o.harga_beli_ref IS NULL) THEN NULL
+                     ELSE COALESCE(SUM(b.sisa_akhir * o.harga_beli_ref), 0)
+                   END
+              FROM batch_stok b
+              JOIN obat o ON o.obat_id = b.obat_id
+             WHERE b.status_aktif IS TRUE
+               AND b.sisa_akhir > 0
+               AND b.exp >= $1::date
+               AND b.exp < ($1::date + INTERVAL '1 month')
+               AND (b.status_risiko = 'tinggi' OR b.status_retur = 'lewat_batas')) AS nilai_stok_berisiko,
+           (SELECT CASE
+                     WHEN BOOL_OR(o.harga_beli_ref IS NULL) THEN NULL
+                     ELSE COALESCE(SUM(b.sisa_akhir * o.harga_beli_ref), 0)
+                   END
+              FROM batch_stok b
+              JOIN obat o ON o.obat_id = b.obat_id
+             WHERE b.status_aktif IS TRUE
+               AND b.sisa_akhir > 0
+               AND b.exp >= $1::date
+               AND b.exp < ($1::date + INTERVAL '1 month')
+               AND b.batas_retur IS NOT NULL
+               AND b.batas_retur < b.exp) AS nilai_stok_kedaluwarsa,
+           (SELECT CASE
+                     WHEN BOOL_OR(o.harga_beli_ref IS NULL) THEN NULL
+                     ELSE COALESCE(SUM(t.jumlah * o.harga_beli_ref), 0)
+                   END
+              FROM transaksi_keluar t
+              JOIN batch_stok b ON b.batch_id = t.batch_id
+              LEFT JOIN obat o ON o.obat_id = b.obat_id
+             WHERE t.tanggal >= $1::date
+               AND t.tanggal < ($1::date + INTERVAL '1 month')) AS omzet_penjualan`,
+          parameterBulan
+        ),
+        q(
+          `SELECT COALESCE(o.kategori, 'Tanpa Kategori') AS kategori,
+                  CASE
+                    WHEN BOOL_OR(o.harga_beli_ref IS NULL) THEN NULL
+                    ELSE COALESCE(SUM(t.jumlah * o.harga_beli_ref), 0)
+                  END AS total_penjualan
+             FROM transaksi_keluar t
+             JOIN batch_stok b ON b.batch_id = t.batch_id
+             LEFT JOIN obat o ON o.obat_id = b.obat_id
+            WHERE t.tanggal >= $1::date
+              AND t.tanggal < ($1::date + INTERVAL '1 month')
+            GROUP BY COALESCE(o.kategori, 'Tanpa Kategori')
+            ORDER BY total_penjualan DESC NULLS LAST, kategori ASC`,
+          parameterBulan
+        ),
+        q(
+            `WITH bulan AS (
+               SELECT generate_series(
+                        ($1::date - INTERVAL '11 months')::date,
+                        $1::date,
+                        INTERVAL '1 month'
+                      )::date AS awal_bulan
+             ),
+             total_bulanan AS (
+               SELECT date_trunc('month', t.tanggal)::date AS awal_bulan,
+                      SUM(t.jumlah) AS total_penjualan
+                 FROM transaksi_keluar t
+                WHERE t.tanggal >= ($1::date - INTERVAL '11 months')
+                  AND t.tanggal < ($1::date + INTERVAL '1 month')
+                GROUP BY date_trunc('month', t.tanggal)::date
+             )
+             SELECT to_char(bulan.awal_bulan, 'YYYY-MM') AS bulan,
+                    COALESCE(total_bulanan.total_penjualan, 0) AS total_penjualan
+               FROM bulan
+               LEFT JOIN total_bulanan USING (awal_bulan)
+              ORDER BY bulan.awal_bulan`,
+            parameterBulan
+        ),
+        q(
+          `WITH hitungan AS (
+                SELECT COALESCE(NULLIF(BTRIM(b.status_risiko), ''), 'belum_tersedia') AS status_risiko,
+                       COUNT(*)::integer AS jumlah_batch
+                  FROM batch_stok b
+                 GROUP BY COALESCE(NULLIF(BTRIM(b.status_risiko), ''), 'belum_tersedia')
+           )
+           SELECT status_risiko,
+                     jumlah_batch,
+                     ROUND(jumlah_batch * 100.0 / NULLIF(SUM(jumlah_batch) OVER (), 0), 2) AS persentase
+                FROM hitungan
+               ORDER BY jumlah_batch DESC, status_risiko ASC`
+        ),
+      ]);
+      return {
+        ...(rows[0] || {}),
+        penjualan_per_kategori: penjualanPerKategori,
+        penjualan_12_bulan: penjualan12Bulan,
+        distribusi_status_risiko: distribusiStatusRisiko,
+      };
     },
     async buatBanyakBatch(barisList, userId = null) {
       const hasil = [];

@@ -29,6 +29,31 @@ test('auth: tanpa login 401, karyawan ke pengaturan 403 (TC-AUTH-004)', async ()
   await request(app).get('/api/v1/dashboard/ringkasan').set('X-Peran', 'karyawan').expect(403);
 });
 
+test('GET /dashboard/analitik memerlukan admin dan format bulan YYYY-MM', async () => {
+  const { app } = buatApp();
+  await request(app).get('/api/v1/dashboard/analitik?bulan=2026-11').expect(401);
+  await request(app).get('/api/v1/dashboard/analitik?bulan=2026-13').set('X-Peran', 'admin').expect(400);
+
+  const response = await request(app)
+    .get('/api/v1/dashboard/analitik?bulan=2026-11')
+    .set('X-Peran', 'admin')
+    .expect(200);
+  assert.equal(response.body.data.bulan, '2026-11');
+  assert.equal(response.body.data.nilai_persediaan_aktif, null);
+  assert.equal(response.body.data.nilai_stok_berisiko, 0);
+  assert.equal(typeof response.body.data.jumlah_batch_berisiko, 'number');
+  assert.equal(response.body.data.omzet_penjualan, 0);
+  assert.deepEqual(response.body.data.penjualan_per_kategori, []);
+  assert.equal(response.body.data.penjualan_12_bulan.length, 12);
+  assert.deepEqual(response.body.data.penjualan_12_bulan[0], { bulan: '2025-12', total_penjualan: 0 });
+  assert.deepEqual(response.body.data.penjualan_12_bulan[11], { bulan: '2026-11', total_penjualan: 0 });
+  assert.ok(Array.isArray(response.body.data.distribusi_status_risiko));
+  assert.ok(response.body.data.distribusi_status_risiko.length > 0);
+  const jumlahPersentase = response.body.data.distribusi_status_risiko
+    .reduce((total, item) => total + item.persentase, 0);
+  assert.ok(Math.abs(jumlahPersentase - 100) <= 0.02);
+});
+
 test('GET /pengaturan dan PUT validasi', async () => {
   const { app } = buatApp();
   const g = await request(app).get('/api/v1/pengaturan').set('X-Peran', 'admin').expect(200);

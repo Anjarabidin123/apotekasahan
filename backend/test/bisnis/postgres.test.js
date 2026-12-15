@@ -41,6 +41,39 @@ test('perbaruiBatch hanya mengizinkan kolom yang dikenal dan menyinkronkan statu
   assert.deepEqual(pool.log[0].p, ['B00007', 0, 'sudah_diretur', false]);
 });
 
+test('analitik bulanan memakai harga acuan obat untuk nilai stok dan omzet serta membatasi risiko pada bulan ED', async () => {
+  const pool = poolPalsu();
+  await buatRepoPostgres(pool).ringkasanAnalitikBulanan({ bulan: '2026-11' });
+  const { t, p } = pool.log[0];
+  assert.deepEqual(p, ['2026-11-01']);
+  assert.match(t, /b\.status_aktif IS TRUE/);
+  assert.match(t, /b\.status_risiko = 'tinggi' OR b\.status_retur = 'lewat_batas'/);
+  assert.match(t, /SUM\(b\.sisa_akhir \* o\.harga_beli_ref\)/);
+  assert.match(t, /b\.exp >= \$1::date[\s\S]*b\.exp < \(\$1::date \+ INTERVAL '1 month'\)/);
+  assert.match(t, /t\.tanggal >= \$1::date[\s\S]*t\.tanggal < \(\$1::date \+ INTERVAL '1 month'\)/);
+  assert.match(t, /SUM\(t\.jumlah \* o\.harga_beli_ref\)/);
+  assert.match(t, /BOOL_OR\(o\.harga_beli_ref IS NULL\)/);
+  assert.match(t, /b\.batas_retur < b\.exp/);
+
+  const kategoriQuery = pool.log[1];
+  assert.deepEqual(kategoriQuery.p, ['2026-11-01']);
+  assert.match(kategoriQuery.t, /FROM transaksi_keluar t[\s\S]*GROUP BY COALESCE\(o\.kategori, 'Tanpa Kategori'\)/);
+  assert.match(kategoriQuery.t, /SUM\(t\.jumlah \* o\.harga_beli_ref\)/);
+  assert.match(kategoriQuery.t, /ORDER BY total_penjualan DESC NULLS LAST, kategori ASC/);
+
+  const riwayatQuery = pool.log[2];
+  assert.deepEqual(riwayatQuery.p, ['2026-11-01']);
+  assert.match(riwayatQuery.t, /generate_series\([\s\S]*INTERVAL '11 months'[\s\S]*INTERVAL '1 month'/);
+  assert.match(riwayatQuery.t, /SUM\(t\.jumlah\)/);
+  assert.match(riwayatQuery.t, /LEFT JOIN total_bulanan USING \(awal_bulan\)/);
+  assert.match(riwayatQuery.t, /COALESCE\(total_bulanan\.total_penjualan, 0\)/);
+
+  const statusQuery = pool.log[3];
+  assert.match(statusQuery.t, /COALESCE\(NULLIF\(BTRIM\(b\.status_risiko\), ''\), 'belum_tersedia'\)/);
+  assert.match(statusQuery.t, /COUNT\(\*\)[\s\S]*SUM\(jumlah_batch\) OVER \(\)/);
+  assert.match(statusQuery.t, /ORDER BY jumlah_batch DESC, status_risiko ASC/);
+});
+
 test('transaksi: BEGIN/COMMIT di client yang sama, FOR UPDATE OF b pada ambilBatch, ROLLBACK saat gagal', async () => {
   const pool = poolPalsu();
   const repo = buatRepoPostgres(pool);

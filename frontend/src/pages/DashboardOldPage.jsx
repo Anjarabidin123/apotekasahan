@@ -26,10 +26,12 @@ import {
   Download,
   FileBarChart2,
   Search,
+  Settings,
+  BarChart3,
   X
 } from 'lucide-react';
 
-export function DashboardPage({
+export function DashboardOldPage({
   onNavigateToPengingat,
   onNavigateToInventori,
   onNavigateToFaktur,
@@ -37,6 +39,7 @@ export function DashboardPage({
   onNavigateToKalender,
   onNavigateToPenyesuaian,
   onNavigateToPengaturan,
+  onNavigateToAnalytics,
   onDataChanged,
   tanggalAcuan
 }) {
@@ -290,6 +293,13 @@ export function DashboardPage({
       label: 'Laporan',
       artwork: LaporanQuickArtwork,
       action: onNavigateToLaporan
+    },
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: BarChart3,
+      action: onNavigateToAnalytics,
+      iconStyle: 'bg-sky-50 text-sky-700 border-sky-200/80'
     },
     {
       id: 'kalender',
@@ -630,10 +640,11 @@ export function DashboardPage({
         </button>
       </section>
 
-      {/* Peluncur Cepat 5 Tombol Bergambar Animasi untuk Mobile */}
-      <div className="grid grid-cols-5 gap-1 md:hidden">
+      {/* Peluncur Cepat Menu untuk Mobile */}
+      <div className="grid grid-cols-5 gap-1.5 md:hidden">
         {quickActions.map((item) => {
           const Artwork = item.artwork;
+          const Icon = item.icon;
           return (
             <button
               key={item.id}
@@ -647,7 +658,13 @@ export function DashboardPage({
                   {item.badge}
                 </span>
               )}
-              <Artwork className="w-8 h-8 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5" />
+              {Artwork ? (
+                <Artwork className="w-8 h-8 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5" />
+              ) : (
+                <span className={`flex h-8 w-8 items-center justify-center rounded-lg border ${item.iconStyle || ''}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
+              )}
               <span className="text-[10px] font-bold text-slate-800 leading-tight text-center truncate w-full">
                 {item.label}
               </span>

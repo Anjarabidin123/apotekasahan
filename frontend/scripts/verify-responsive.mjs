@@ -386,6 +386,15 @@ async function jalankan() {
         await jeda(350);
         await cdpClient.evaluate(`
           (() => {
+            const btn = Array.from(document.querySelectorAll('button')).find(button =>
+              button.textContent.includes('Dashboard Old')
+            );
+            if (btn) btn.click();
+          })()
+        `);
+        await sleep(350);
+        await cdpClient.evaluate(`
+          (() => {
             const btn = document.querySelector('[data-testid="quick-action-${page.id}"]');
             if (btn) btn.click();
           })()

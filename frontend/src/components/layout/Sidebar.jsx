@@ -2,7 +2,7 @@ import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { BrandLogo } from '../common/BrandLogo';
 import {
-  LayoutDashboard,
+  BarChart3,
   FileSpreadsheet,
   Boxes,
   BellRing,
@@ -28,8 +28,8 @@ export function Sidebar({
       items: [
         {
           id: 'dashboard',
-          label: 'Dashboard',
-          icon: LayoutDashboard,
+          label: 'Dashboard Analitik',
+          icon: BarChart3,
           adminOnly: true,
         },
         {

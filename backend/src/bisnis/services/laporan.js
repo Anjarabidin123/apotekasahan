@@ -55,6 +55,32 @@ function buatLayananLaporan(ctx) {
     return inventori.ringkasanDashboard(batches, hasilPengingat, pengaturan, konfigurasi);
   }
 
+  async function ringkasanAnalitikBulanan({ bulan }) {
+    const hasil = await repo.ringkasanAnalitikBulanan({ bulan });
+    const angkaAtauNull = (nilai) => nilai === null || nilai === undefined ? null : Number(nilai);
+    return {
+      bulan,
+      nilai_persediaan_aktif: angkaAtauNull(hasil.nilai_persediaan_aktif),
+      jumlah_batch_berisiko: Number(hasil.jumlah_batch_berisiko ?? 0),
+      nilai_stok_berisiko: angkaAtauNull(hasil.nilai_stok_berisiko),
+      nilai_stok_kedaluwarsa: angkaAtauNull(hasil.nilai_stok_kedaluwarsa),
+      omzet_penjualan: angkaAtauNull(hasil.omzet_penjualan),
+      penjualan_per_kategori: (hasil.penjualan_per_kategori || []).map((item) => ({
+        kategori: item.kategori,
+        total_penjualan: angkaAtauNull(item.total_penjualan),
+      })),
+      penjualan_12_bulan: (hasil.penjualan_12_bulan || []).map((item) => ({
+        bulan: item.bulan,
+        total_penjualan: Number(item.total_penjualan ?? 0),
+      })),
+      distribusi_status_risiko: (hasil.distribusi_status_risiko || []).map((item) => ({
+        status_risiko: item.status_risiko,
+        jumlah_batch: Number(item.jumlah_batch ?? 0),
+        persentase: Number(item.persentase ?? 0),
+      })),
+    };
+  }
+
   async function analisisDs() {
     const { pengaturan, batches } = await muatBatch();
     const hasilPengingat = pengingat.susunPengingat(batches, pengaturan, konfigurasi);
@@ -101,7 +127,7 @@ function buatLayananLaporan(ctx) {
     return kalender.daftarHariLibur(tahun, konfigurasi);
   }
 
-  return { daftarPengingat, notifikasi, tabelInventori, detailBatch, ringkasanDashboard, analisisDs, daftarTenggat, milestoneBulanan, kalenderIcs, hariLibur };
+  return { daftarPengingat, notifikasi, tabelInventori, detailBatch, ringkasanDashboard, ringkasanAnalitikBulanan, analisisDs, daftarTenggat, milestoneBulanan, kalenderIcs, hariLibur };
 }
 
 module.exports = { buatLayananLaporan };

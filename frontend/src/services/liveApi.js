@@ -437,6 +437,11 @@ export function buatLiveApi({
       };
     },
 
+    async getDashboardAnalytics(bulan) {
+      const res = await apiRequest('/dashboard/analitik', { query: { bulan } });
+      return res.data;
+    },
+
     async getDashboardAnalisisDs() {
       const res = await apiRequest('/dashboard/analisis-ds');
       const d = res.data || {};
