@@ -239,9 +239,6 @@ function buatRouterBisnis({ bisnis, auth = {}, cronSecret } = {}) {
   }));
 
   // ---- Dashboard ----
-  r.get('/dashboard/ringkasan', wajibAdmin, h(async (req, res) =>
-    ok(res, 'Ringkasan dashboard berhasil dimuat', await bisnis.laporan.ringkasanDashboard())));
-
   r.get('/dashboard/analitik', wajibAdmin, h(async (req, res) => {
     const bulan = String(req.query.bulan || '');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan)) {
@@ -249,9 +246,6 @@ function buatRouterBisnis({ bisnis, auth = {}, cronSecret } = {}) {
     }
     return ok(res, 'Analitik bulanan berhasil dimuat', await bisnis.laporan.ringkasanAnalitikBulanan({ bulan }));
   }));
-
-  r.get('/dashboard/analisis-ds', wajibAdmin, h(async (_req, res) =>
-    ok(res, 'Hasil analisis data science berhasil dimuat', await bisnis.laporan.analisisDs())));
 
   // ---- Usulan tambahan: hitung ulang skor yang "belum tersedia" ----
   r.post('/risiko/hitung-ulang', wajibAdmin, h(async (req, res) => {

@@ -74,13 +74,6 @@ const KONFIGURASI_DEFAULT = Object.freeze({
     hariKritisKedaluwarsa: 30,
   }),
 
-  dashboard: Object.freeze({
-    // [A-13] Batch dihitung "berisiko" bila status_risiko tinggi ATAU sudah lewat batas retur.
-    berisikoJikaLewatBatas: true,
-    topDistributor: 5,
-    maksTindakanSegera: 10,
-  }),
-
   kalender: Object.freeze({
     // [A-27] Warna penanda per jenis kejadian (nama warna Tailwind di frontend). Contoh kontrak: retur = 'rose'.
     warna: Object.freeze({ retur: 'rose', exp: 'amber' }),

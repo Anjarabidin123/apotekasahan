@@ -795,53 +795,7 @@ const mockApi = {
     return sanitizeLogList(getStorage(STORAGE_KEYS.LOGS, INITIAL_STOCK_LOGS));
   },
 
-  // Ringkasan dashboard
-  async getDashboardSummary() {
-    await new Promise((r) => setTimeout(r, 200));
-    const settings = getStorage(STORAGE_KEYS.SETTINGS, INITIAL_SETTINGS);
-    const batches = getStorage(STORAGE_KEYS.BATCHES, INITIAL_BATCHES)
-      .filter(isBatchActive)
-      .map((b) => normalizeBatchForDate(b, settings.tanggal_acuan));
-
-    let totalNilaiPersediaan = 0;
-    let totalNilaiBerisiko = 0;
-    let batchBerisikoTinggi = 0;
-    const distributorRiskMap = {};
-
-    batches.forEach((b) => {
-      totalNilaiPersediaan += b.nilai_total;
-      if (b.status_risiko === 'tinggi' || b.status_retur === 'lewat_batas') {
-        totalNilaiBerisiko += b.nilai_total;
-        batchBerisikoTinggi++;
-
-        if (!distributorRiskMap[b.nama_distributor]) {
-          distributorRiskMap[b.nama_distributor] = {
-            nama: b.nama_distributor,
-            nilai: 0,
-            batch_count: 0
-          };
-        }
-        distributorRiskMap[b.nama_distributor].nilai += b.nilai_total;
-        distributorRiskMap[b.nama_distributor].batch_count++;
-      }
-    });
-
-    const distributorRiskList = Object.values(distributorRiskMap).sort((a, b) => b.nilai - a.nilai);
-
-    return {
-      sukses: true,
-      data: {
-        tanggal_acuan: settings.tanggal_acuan,
-        total_nilai_persediaan: totalNilaiPersediaan,
-        total_batch_aktif: batches.length,
-        jumlah_batch_berisiko: batchBerisikoTinggi,
-        total_nilai_berisiko: totalNilaiBerisiko,
-        persentase_berisiko: totalNilaiPersediaan > 0 ? ((totalNilaiBerisiko / totalNilaiPersediaan) * 100).toFixed(1) : 0,
-        distributor_terancam: distributorRiskList.slice(0, 4),
-      }
-    };
-  },
-
+  // Analitik bulanan dashboard
   async getDashboardAnalytics(bulan) {
     await new Promise((r) => setTimeout(r, 150));
     const [tahun, nomorBulan] = bulan.split('-').map(Number);
@@ -912,41 +866,6 @@ const mockApi = {
       penjualan_per_kategori: [],
       penjualan_12_bulan,
       distribusi_status_risiko,
-    };
-  },
-
-  async getDashboardAnalisisDs() {
-    const settings = getStorage(STORAGE_KEYS.SETTINGS, INITIAL_SETTINGS);
-    const batches = getStorage(STORAGE_KEYS.BATCHES, INITIAL_BATCHES)
-      .filter(isBatchActive)
-      .map((b) => normalizeBatchForDate(b, settings.tanggal_acuan));
-    const bahaya = batches.filter((b) => b.status_risiko === 'tinggi' || b.status_retur === 'lewat_batas');
-    const lewatBelumEd = batches.filter(
-      (b) => b.status_retur === 'lewat_batas' && (b.sisa_hari_exp === null || b.sisa_hari_exp > 0)
-    );
-    const temuan_utama = [];
-    const rekomendasi_aksi = [];
-    if (bahaya.length === 0) {
-      temuan_utama.push(`Seluruh ${batches.length} batch aktif berada dalam kondisi aman pada tanggal acuan ${settings.tanggal_acuan}.`);
-      rekomendasi_aksi.push('Pertahankan disiplin FEFO dan opname rutin berkala.');
-    } else {
-      temuan_utama.push(`Terdapat ${bahaya.length} batch berisiko tinggi atau lewat batas retur dari ${batches.length} batch aktif.`);
-      if (lewatBelumEd.length > 0) {
-        rekomendasi_aksi.push(`Tandai Prioritas Jual (FEFO) pada ${lewatBelumEd.length} batch yang sudah lewat batas retur namun belum kedaluwarsa.`);
-      }
-      rekomendasi_aksi.push('Segera proses retur PBF untuk batch yang masih bisa diretur dan lakukan audit stok fisik berkala.');
-    }
-    return {
-      sukses: true,
-      data: {
-        tanggal_acuan: settings.tanggal_acuan,
-        temuan_utama,
-        rekomendasi_aksi,
-        metrik: {
-          total_batch_aktif: batches.length,
-          jumlah_batch_berisiko: bahaya.length,
-        },
-      },
     };
   },
 

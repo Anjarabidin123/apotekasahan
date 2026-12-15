@@ -5,7 +5,6 @@ import { PwaProvider, usePwa } from './context/PwaContext';
 import { Layout } from './components/layout/Layout';
 import { PwaInstallGuideModal } from './components/common/PwaInstallGuideModal';
 import { LoginPage } from './pages/LoginPage';
-import { DashboardOldPage } from './pages/DashboardOldPage';
 import { DashboardAnalitikPage } from './pages/DashboardAnalitikPage';
 import { FakturInputPage } from './pages/FakturInputPage';
 import { InventoriBatchPage } from './pages/InventoriBatchPage';
@@ -22,7 +21,7 @@ function MainApp() {
     const queryPage = new URLSearchParams(window.location.search).get('page');
     const savedPage = localStorage.getItem('simaaf_default_page');
     const startPage = queryPage || savedPage || 'dashboard';
-    return startPage === 'analitik' ? 'dashboard' : startPage;
+    return startPage === 'analitik' || startPage === 'dashboard-old' ? 'dashboard' : startPage;
   });
   const [pageHistory, setPageHistory] = useState([]);
   const [tanggalAcuan, setTanggalAcuan] = useState('2026-10-31');
@@ -63,7 +62,7 @@ function MainApp() {
     if (user) {
       refreshBadgeAndSettings();
       // Jika karyawan, arahkan default ke menu inventori atau faktur (bukan dashboard)
-      if (!isAdmin && ['dashboard', 'dashboard-old', 'analitik'].includes(activePage)) {
+      if (!isAdmin && ['dashboard', 'analitik'].includes(activePage)) {
         setPageHistory((prev) => prev.filter((p) => p !== 'dashboard'));
         setActivePage('inventori');
       }
@@ -87,18 +86,18 @@ function MainApp() {
         onSuccess={() => {
           setPageHistory([]);
           const savedPage = localStorage.getItem('simaaf_default_page');
-          setActivePage(savedPage === 'analitik' ? 'dashboard' : (savedPage || 'dashboard'));
+          setActivePage(savedPage === 'analitik' || savedPage === 'dashboard-old' ? 'dashboard' : (savedPage || 'dashboard'));
         }}
       />
     );
   }
 
   const validPages = isAdmin
-    ? ['dashboard', 'dashboard-old', 'faktur', 'inventori', 'pengingat', 'prediksi-risiko', 'penyesuaian', 'laporan', 'kalender', 'pengaturan']
+    ? ['dashboard', 'faktur', 'inventori', 'pengingat', 'prediksi-risiko', 'penyesuaian', 'laporan', 'kalender', 'pengaturan']
     : ['faktur', 'inventori', 'pengingat', 'prediksi-risiko', 'penyesuaian', 'laporan', 'kalender', 'pengaturan'];
   const homePage = isAdmin ? 'dashboard' : 'inventori';
   const savedPage = localStorage.getItem('simaaf_default_page');
-  const savedDefault = savedPage === 'analitik' ? 'dashboard' : savedPage;
+  const savedDefault = savedPage === 'analitik' || savedPage === 'dashboard-old' ? 'dashboard' : savedPage;
   const defaultStartPage = savedDefault && validPages.includes(savedDefault) ? savedDefault : homePage;
   const currentPage = validPages.includes(activePage) ? activePage : defaultStartPage;
 
@@ -140,7 +139,6 @@ function MainApp() {
   const getPageTitle = () => {
     switch (currentPage) {
       case 'dashboard': return 'Dashboard';
-      case 'dashboard-old': return 'Dashboard Old';
       case 'faktur': return 'Input Faktur';
       case 'inventori': return 'Stok & Batch';
       case 'pengingat': return 'Pengingat Retur';
@@ -166,24 +164,7 @@ function MainApp() {
       logoUrl={logoUrl}
     >
       {currentPage === 'dashboard' && isAdmin && (
-        <DashboardAnalitikPage />
-      )}
-
-      {currentPage === 'dashboard-old' && isAdmin && (
-        <DashboardOldPage
-          onNavigateToAnalytics={() => handleNavigateMenu('dashboard')}
-          onNavigateToPengingat={(q) => handleNavigateMenu('pengingat', q)}
-          onNavigateToInventori={(q) => handleNavigateMenu('inventori', q)}
-          onNavigateToFaktur={() => handleNavigateMenu('faktur')}
-          onNavigateToLaporan={() => handleNavigateMenu('laporan')}
-          onNavigateToKalender={() => handleNavigateMenu('kalender')}
-          onNavigateToPenyesuaian={(batch) =>
-            batch && batch.id ? handleSelectBatchForAdjustment(batch) : handleNavigateMenu('penyesuaian')
-          }
-          onNavigateToPengaturan={() => handleNavigateMenu('pengaturan')}
-          onDataChanged={refreshBadgeAndSettings}
-          tanggalAcuan={tanggalAcuan}
-        />
+        <DashboardAnalitikPage tanggalAcuan={tanggalAcuan} />
       )}
 
       {currentPage === 'faktur' && (

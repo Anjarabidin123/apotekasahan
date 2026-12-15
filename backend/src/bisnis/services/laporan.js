@@ -2,7 +2,6 @@
 
 const { galat } = require('../lib/galat');
 const inventori = require('../domain/inventori');
-const analisisDsDomain = require('../domain/analisisDs');
 const pengingat = require('../domain/pengingat');
 const tenggat = require('../domain/tenggat');
 const kalender = require('../domain/kalender');
@@ -49,12 +48,6 @@ function buatLayananLaporan(ctx) {
     return { ...b, riwayat_penyesuaian: await repo.daftarPenyesuaian(id) };
   }
 
-  async function ringkasanDashboard() {
-    const { pengaturan, batches } = await muatBatch();
-    const hasilPengingat = pengingat.susunPengingat(batches, pengaturan, konfigurasi);
-    return inventori.ringkasanDashboard(batches, hasilPengingat, pengaturan, konfigurasi);
-  }
-
   async function ringkasanAnalitikBulanan({ bulan }) {
     const hasil = await repo.ringkasanAnalitikBulanan({ bulan });
     const angkaAtauNull = (nilai) => nilai === null || nilai === undefined ? null : Number(nilai);
@@ -79,12 +72,6 @@ function buatLayananLaporan(ctx) {
         persentase: Number(item.persentase ?? 0),
       })),
     };
-  }
-
-  async function analisisDs() {
-    const { pengaturan, batches } = await muatBatch();
-    const hasilPengingat = pengingat.susunPengingat(batches, pengaturan, konfigurasi);
-    return analisisDsDomain.susunAnalisisDs(batches, hasilPengingat, pengaturan, konfigurasi);
   }
 
   async function daftarTenggat(opsi = {}) {
@@ -127,7 +114,7 @@ function buatLayananLaporan(ctx) {
     return kalender.daftarHariLibur(tahun, konfigurasi);
   }
 
-  return { daftarPengingat, notifikasi, tabelInventori, detailBatch, ringkasanDashboard, ringkasanAnalitikBulanan, analisisDs, daftarTenggat, milestoneBulanan, kalenderIcs, hariLibur };
+  return { daftarPengingat, notifikasi, tabelInventori, detailBatch, ringkasanAnalitikBulanan, daftarTenggat, milestoneBulanan, kalenderIcs, hariLibur };
 }
 
 module.exports = { buatLayananLaporan };
